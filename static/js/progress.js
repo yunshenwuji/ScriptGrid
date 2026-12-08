@@ -1,190 +1,176 @@
-/**
- * 述格 (ScriptGrid) - 进度显示模块
- * 处理SUP转换进度显示和监听
- */
+/** SUP 排队、进度、协作取消和下载。关闭连接不会取消服务器任务。 */
+let currentSupTask = null;
 
-/**
- * 显示/隐藏SUP进度面板
- */
 function showSupProgress(show) {
-    const supProgress = document.getElementById('supProgress');
-    if (supProgress) {
-        supProgress.style.display = show ? 'block' : 'none';
-    }
+    const element = document.getElementById('supProgress');
+    if (element) element.style.display = show ? 'block' : 'none';
 }
 
-/**
- * 更新SUP进度显示
- */
+function restoreConverterControls() {
+    const button = document.getElementById('cancelConversionBtn');
+    const restoreFocus = button && document.activeElement === button;
+    showLoading(false);
+    showSupProgress(false);
+    if (fileInput) fileInput.disabled = false;
+    if (conversionTypeSelect) conversionTypeSelect.disabled = false;
+    if (convertButton) convertButton.disabled = false;
+    if (targetLanguageSelect) targetLanguageSelect.disabled = false;
+    if (button) {
+        button.hidden = true;
+        button.disabled = false;
+    }
+    if (restoreFocus && convertButton) convertButton.focus();
+}
+
 function updateSupProgress(current, total, message, percentage, data = {}) {
-    const progressBar = document.getElementById('progressBar');
-    const progressMessage = document.getElementById('progressMessage');
-    const phaseTitle = document.getElementById('phaseTitle');
-    const frameProgress = document.getElementById('frameProgress');
-    const subtitleCount = document.getElementById('subtitleCount');
-    
-    // 更新进度条
-    if (progressBar) {
-        progressBar.style.width = percentage + '%';
-        progressBar.setAttribute('aria-valuenow', percentage);
-        progressBar.textContent = percentage + '%';
+    const bar = document.getElementById('progressBar');
+    const title = document.getElementById('phaseTitle');
+    const detail = document.getElementById('progressMessage');
+    const frame = document.getElementById('frameProgress');
+    const subtitles = document.getElementById('subtitleCount');
+    const percent = Math.max(0, Math.min(100, Number(percentage) || 0));
+    const phases = languages[languageManager.currentLang].phases;
+    const phaseText = phases[data.phase] || message;
+    if (bar) {
+        bar.style.width = percent + '%';
+        bar.setAttribute('aria-valuenow', percent);
+        bar.textContent = percent + '%';
     }
-    
-    // 更新阶段标题
-    if (phaseTitle && data.phase) {
-        const currentLang = languageManager.currentLang;
-        const phaseText = languages[currentLang].phases[data.phase] || message;
-        phaseTitle.textContent = phaseText;
+    if (title) title.textContent = phaseText;
+    if (frame) frame.textContent = `${data.current_frame ?? current ?? 0} / ${data.total_frames ?? total ?? 0}`;
+    if (subtitles) {
+        subtitles.textContent = languageManager.getText('subtitleCountValue').replace('{count}', data.subtitle_count || 0);
     }
-    
-    // 更新帧进度
-    if (frameProgress && data.current_frame && data.total_frames) {
-        frameProgress.textContent = `${data.current_frame} / ${data.total_frames}`;
-    }
-    
-    // 更新字幕数量
-    if (subtitleCount) {
-        const count = data.subtitle_count || 0;
-        console.log('更新字幕数量:', count, '来源数据:', data);
-        const currentLang = languageManager.currentLang;
-        const countText = currentLang === 'zh-CN' ? `${count} 条` : `${count} items`;
-        subtitleCount.textContent = countText;
-        console.log('字幕数量显示文本:', countText);
-    }
-    
-    // 更新详细消息（对后端消息进行国际化处理）
-    if (progressMessage) {
-        let localizedMessage = message;
-        
-        // 检查是否包含"正在处理第"文本，如果包含则替换为本地化文本
-        if (message.includes('正在处理第') && data.current_frame && data.total_frames) {
-            const currentLang = languageManager.currentLang;
-            const template = languages[currentLang].supProgress;
-            localizedMessage = template.replace('{current}', data.current_frame).replace('{total}', data.total_frames);
+    if (detail) {
+        if (data.status === 'queued') {
+            detail.textContent = languageManager.getText('queuePosition').replace('{position}', data.queue_position || 1);
+        } else if (data.phase === 'ocr_processing' || data.phase === 'timeline_parsing') {
+            detail.textContent = languageManager.getText('supProgress')
+                .replace('{current}', data.current_frame ?? current ?? 0)
+                .replace('{total}', data.total_frames ?? total ?? 0);
+        } else {
+            detail.textContent = phaseText;
         }
-        // 检查是否包含"解析完成！共提取到"文本，如果包含则替换为本地化文本
-        else if (message.includes('解析完成！共提取到') && data.subtitle_count !== undefined) {
-            const currentLang = languageManager.currentLang;
-            const template = languages[currentLang].supComplete;
-            localizedMessage = template.replace('{count}', data.subtitle_count);
-        }
-        
-        progressMessage.textContent = localizedMessage;
     }
 }
 
-/**
- * 启动进度监听（Server-Sent Events）
- */
+function refreshSupProgressLanguage() {
+    const data = currentSupTask && currentSupTask.lastPayload;
+    if (data && languageManager) {
+        updateSupProgress(data.current, data.total, data.message || '', data.percentage, data);
+    }
+}
+
+function closeProgressConnection() {
+    if (currentSupTask && currentSupTask.source) currentSupTask.source.close();
+}
+
+function finishSupTask(task, message, type = 'info') {
+    if (currentSupTask !== task) return;
+    closeProgressConnection();
+    currentSupTask = null;
+    if (taskStateManager) taskStateManager.endTask();
+    restoreConverterControls();
+    if (message) showMessage(message, type);
+}
+
+async function downloadSupResult(task, data) {
+    if (currentSupTask !== task || task.downloading) return;
+    task.downloading = true;
+    closeProgressConnection();
+    const button = document.getElementById('cancelConversionBtn');
+    if (button) button.disabled = true;
+    if (taskStateManager) taskStateManager.updatePhase('download');
+    try {
+        const response = await fetch(`/api/download/${encodeURIComponent(task.id)}`);
+        if (!response.ok) throw new Error(languageManager.getText(response.status === 404 ? 'taskExpired' : 'downloadFailed'));
+        const blob = await response.blob();
+        if (currentSupTask !== task) return;
+        const url = window.URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = data.output_filename || 'output';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.URL.revokeObjectURL(url);
+        const warningCount = data.warning_count || 0;
+        const message = warningCount
+            ? languageManager.getText('partialOcrWarning').replace('{count}', warningCount)
+            : languageManager.getText('conversionComplete');
+        finishSupTask(task, message, warningCount ? 'warning' : 'success');
+    } catch (error) {
+        finishSupTask(task, `${languageManager.getText('downloadFailed')}: ${error.message}`, 'danger');
+    }
+}
+
+function handleSupStatus(task, data) {
+    if (currentSupTask !== task || task.downloading) return;
+    if (task.cancelling && (data.status === 'queued' || data.status === 'processing')) return;
+    task.lastPayload = data;
+    if (taskStateManager && data.phase) taskStateManager.updatePhase(data.phase);
+    updateSupProgress(data.current, data.total, data.message || '', data.percentage, data);
+    if (data.status === 'complete') {
+        downloadSupResult(task, data);
+    } else if (data.status === 'cancelled') {
+        finishSupTask(task, languageManager.getText('taskCancelled'));
+    } else if (data.status === 'error') {
+        const message = data.code === 'task_expired' ? languageManager.getText('taskExpired') : data.message;
+        finishSupTask(task, `${languageManager.getText('conversionFailed')}: ${message}`, 'danger');
+    } else if (data.status === 'cancelling') {
+        const button = document.getElementById('cancelConversionBtn');
+        if (button) button.disabled = true;
+    }
+}
+
 function startProgressMonitoring(taskId) {
-    console.log('开始监听进度, 任务ID:', taskId);
-    
-    // 使用 Server-Sent Events 监听进度
-    const eventSource = new EventSource(`/api/progress/${taskId}`);
-    
-    eventSource.onopen = function(event) {
-        console.log('SSE连接已建立');
-    };
-    
-    eventSource.onmessage = function(event) {
+    closeProgressConnection();
+    const task = { id: taskId, source: null, downloading: false, cancelling: false };
+    currentSupTask = task;
+    if (taskStateManager) taskStateManager.taskId = taskId;
+    const button = document.getElementById('cancelConversionBtn');
+    if (button) {
+        button.hidden = false;
+        button.disabled = false;
+    }
+    updateSupProgress(0, 0, '', 0, { status: 'queued', phase: 'queued' });
+    task.source = new EventSource(`/api/progress/${encodeURIComponent(taskId)}`);
+    task.source.onmessage = (event) => {
         try {
-            console.log('收到进度数据:', event.data);
-            const data = JSON.parse(event.data);
-            
-            if (data.status === 'processing' || data.status === 'starting') {
-                console.log('更新进度:', data.percentage + '%', data.message);
-                // 更新任务阶段
-                if (data.phase && taskStateManager) {
-                    taskStateManager.updatePhase(data.phase);
-                }
-                updateSupProgress(data.current, data.total, data.message, data.percentage, data);
-            } else if (data.status === 'complete') {
-                console.log('转换完成');
-                // 更新最终阶段
-                if (taskStateManager) {
-                    taskStateManager.updatePhase('complete');
-                }
-                updateSupProgress(data.current, data.total, data.message, 100, data);
-                eventSource.close();
-                
-                // 转换完成，自动下载文件
-                setTimeout(async () => {
-                    try {
-                        const downloadResponse = await fetch(`/api/download/${taskId}`);
-                        if (downloadResponse.ok) {
-                            const blob = await downloadResponse.blob();
-                            const downloadUrl = window.URL.createObjectURL(blob);
-                            const link = document.createElement('a');
-                            link.href = downloadUrl;
-                            
-                            // 从后端进度事件中获取输出文件名（后端统一负责命名）
-                            const filename = data.output_filename || 'output';
-                            
-                            link.download = filename;
-                            document.body.appendChild(link);
-                            link.click();
-                            document.body.removeChild(link);
-                            window.URL.revokeObjectURL(downloadUrl);
-                            
-                            showMessage(languageManager.getText('conversionComplete'), 'success');
-                        } else {
-                            throw new Error('下载文件失败');
-                        }
-                    } catch (error) {
-                        console.error('下载错误:', error);
-                        showMessage(`${languageManager.getText('conversionFailed')}: ${error.message}`, 'danger');
-                    } finally {
-                        // SUP转换完成，结束任务并恢复控件状态
-                        if (taskStateManager) {
-                            taskStateManager.endTask();
-                        }
-                        showLoading(false);
-                        showSupProgress(false);
-                        fileInput.disabled = false;
-                        conversionTypeSelect.disabled = false;
-                        convertButton.disabled = false;
-                    }
-                }, 500); // 等待500ms确保进度显示完成
-                
-            } else if (data.status === 'error') {
-                console.error('Conversion error:', data.message);
-                showMessage(`${languageManager.getText('conversionFailed')}: ${data.message}`, 'danger');
-                eventSource.close();
-                
-                // SUP转换失败，结束任务并恢复控件状态
-                if (taskStateManager) {
-                    taskStateManager.endTask();
-                }
-                showLoading(false);
-                showSupProgress(false);
-                fileInput.disabled = false;
-                conversionTypeSelect.disabled = false;
-                convertButton.disabled = false;
-            } else if (data.status === 'waiting') {
-                console.log('等待任务开始...');
-                // 更新任务阶段为等待
-                if (taskStateManager) {
-                    taskStateManager.updatePhase('waiting');
-                }
-            }
-        } catch (e) {
-            console.error('Error parsing progress data:', e);
+            handleSupStatus(task, JSON.parse(event.data));
+        } catch (error) {
+            finishSupTask(task, languageManager.getText('progressDisconnected'), 'warning');
+            console.warn('进度消息解析失败：', error);
         }
     };
-    
-    eventSource.onerror = function(event) {
-        console.error('Progress monitoring error:', event);
-        eventSource.close();
-        
-        // 进度监听失败，结束任务并恢复控件状态
-        if (taskStateManager) {
-            taskStateManager.endTask();
+    task.source.onerror = () => {
+        if (currentSupTask !== task || task.downloading) return;
+        if (task.source.readyState === EventSource.CLOSED) {
+            finishSupTask(task, languageManager.getText('progressDisconnected'), 'warning');
+        } else {
+            // EventSource 自行重连；保留取消入口，不把网络故障当作任务完成。
+            showMessage(languageManager.getText('progressReconnecting'), 'warning');
         }
-        showMessage(`${languageManager.getText('conversionFailed')}: 进度监听失败`, 'danger');
-        showLoading(false);
-        showSupProgress(false);
-        fileInput.disabled = false;
-        conversionTypeSelect.disabled = false;
-        convertButton.disabled = false;
     };
+    task.source.onopen = () => {
+        if (currentSupTask === task) hideMessage();
+    };
+}
+
+async function cancelCurrentConversion() {
+    const task = currentSupTask;
+    if (!task || task.cancelling || task.downloading) return;
+    task.cancelling = true;
+    const button = document.getElementById('cancelConversionBtn');
+    if (button) button.disabled = true;
+    try {
+        const response = await fetch(`/api/cancel/${encodeURIComponent(task.id)}`, { method: 'POST' });
+        if (!response.ok) throw new Error(languageManager.getText(response.status === 404 ? 'taskExpired' : 'cancelFailed'));
+        handleSupStatus(task, await response.json());
+    } catch (error) {
+        if (currentSupTask !== task || task.downloading) return;
+        task.cancelling = false;
+        if (button) button.disabled = false;
+        showMessage(`${languageManager.getText('cancelFailed')}: ${error.message}`, 'warning');
+    }
 }

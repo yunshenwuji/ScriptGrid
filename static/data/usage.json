@@ -83,16 +83,16 @@
                 "zh-CN": [
                     { "type": "p", "text": "针对 .sup（PGS）图像字幕，述格通过 OCR 识别画面中的文字并生成 SRT 或 Excel。" },
                     { "type": "list", "items": [
-                        "字幕语言默认为「自动检测」；若明确知道字幕的语言，可在「字幕语言」下拉框手动指定语言以提升识别准确率。",
-                        "支持简体/繁体中文、英语、日语、韩语、泰语、阿拉伯语、印地语、孟加拉语、泰米尔语、泰卢固语、卡纳达语、德语、法语、俄语、西里尔字母等。",
+                        "字幕语言默认为「自动多语识别」；PP-OCRv6 使用同一模型识别全部受支持文字，无需先判断语言，手动选择也不会切换模型或限制字符集。",
+                        "small/medium 模型覆盖简体中文、繁体中文、英语、日语及46种拉丁文字语言，共50语种；包含德语、法语和越南语等。不再提供韩语、俄语、阿拉伯语等 v6 未覆盖的旧选项。模型声明覆盖不代表全部语种均已完成项目实测。",
                         "识别为异步处理，页面会实时显示帧进度与已识别字幕数量；耗时取决于字幕数量，请耐心等待。"
                     ] }
                 ],
                 "en": [
                     { "type": "p", "text": "For .sup (PGS) image-based subtitles, ScriptGrid uses OCR to recognize the on-screen text and generate SRT or Excel output." },
                     { "type": "list", "items": [
-                        "Subtitle language defaults to \"Auto Detect\"; if you already know the subtitle language, manually select it in the \"Subtitle Language\" dropdown to improve recognition accuracy.",
-                        "Supported languages include Simplified/Traditional Chinese, English, Japanese, Korean, Thai, Arabic, Hindi, Bengali, Tamil, Telugu, Kannada, German, French, Russian, Cyrillic, and more.",
+                        "Subtitle language defaults to \"Automatic Multilingual OCR\". PP-OCRv6 recognizes all supported text with one model, without a language-detection pass. Manual selection does not switch models or restrict the character set.",
+                        "The small/medium models cover 50 languages: Simplified Chinese, Traditional Chinese, English, Japanese, and 46 Latin-script languages, including German, French, and Vietnamese. Former options outside v6 coverage, such as Korean, Russian, and Arabic, are no longer offered. Model-declared coverage does not mean every language has been tested in this project.",
                         "Recognition runs asynchronously; the page shows live frame progress and the number of recognized subtitles. Processing time depends on the subtitle count, so please be patient."
                     ] }
                 ]
@@ -133,14 +133,14 @@
                 "zh-CN": [
                     { "type": "list", "items": [
                         "时间轴校验：若输入字幕存在时间重叠或乱序，转换会被中断并提示错误，请先修正字幕后重试。",
-                        "处理期间请勿关闭或刷新页面，否则正在进行的任务会被中断（页面会弹出提醒）。",
+                        "关闭或刷新页面只会断开进度连接，不会自动取消 SUP 后台任务。如需停止，请先点击「取消任务」；运行中的任务会在当前推理结束后的安全位置取消。",
                         "界面语言：点击右上角按钮可在中文与 English 之间切换，选择会被自动记住。"
                     ] }
                 ],
                 "en": [
                     { "type": "list", "items": [
                         "Timeline validation: if input subtitles overlap or are out of order, the conversion is blocked with an error. Fix the subtitles and try again.",
-                        "Do not close or refresh the page while processing, or the running task will be interrupted (a confirmation dialog will appear).",
+                        "Closing or refreshing the page disconnects progress updates but does not cancel SUP background tasks. To stop a task, click Cancel Task first; cancellation takes effect at a safe boundary after the current inference finishes.",
                         "Interface language: use the button in the top-right corner to switch between Chinese and English; your choice is remembered."
                     ] }
                 ]

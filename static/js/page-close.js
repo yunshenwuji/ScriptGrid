@@ -60,7 +60,10 @@ class PageCloseHandler {
     // 清理资源
     cleanup() {
         console.log('PageCloseHandler: 清理资源');
-        // 页面卸载时清理任务状态
+        // 仅关闭前端连接；后台任务必须通过取消接口明确取消。
+        if (typeof closeProgressConnection === 'function') {
+            closeProgressConnection();
+        }
         if (this.taskManager) {
             this.taskManager.endTask();
         }

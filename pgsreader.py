@@ -4,14 +4,9 @@ import logging
 from os.path import split as pathsplit
 from collections import namedtuple
 
-# 配置日志记录器
+import constants
+
 logger = logging.getLogger(__name__)
-logger.setLevel(logging.INFO)
-if not logger.handlers:
-    handler = logging.StreamHandler()
-    formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s')
-    handler.setFormatter(formatter)
-    logger.addHandler(handler)
 
 # Constants for Segments
 PDS = int('0x14', 16)
@@ -29,22 +24,38 @@ class InvalidSegmentError(Exception):
 
 class PGSReader:
 
-    def __init__(self, filepath):
-        self.filedir, self.file = pathsplit(filepath) 
+    def __init__(self, filepath, cancel_check=None):
+        self.filedir, self.file = pathsplit(filepath)
+        self.cancel_check = cancel_check
+        if cancel_check:
+            cancel_check()
         with open(filepath, 'rb') as f:
             self.bytes = f.read()
-            
+        if cancel_check:
+            cancel_check()
 
     def make_segment(self, bytes_):
-        cls = SEGMENT_TYPE[bytes_[10]]
-        return cls(bytes_)
+        if len(bytes_) < constants.PGS_SEGMENT_HEADER_SIZE or bytes_[10] not in SEGMENT_TYPE:
+            raise InvalidSegmentError('PGS 段头不完整或段类型不受支持')
+        return SEGMENT_TYPE[bytes_[10]](bytes_)
 
     def iter_segments(self):
-        bytes_ = self.bytes[:]
-        while bytes_:
-            size = 13 + int(bytes_[11:13].hex(), 16)
-            yield self.make_segment(bytes_[:size])
-            bytes_ = bytes_[size:]
+        buffer = memoryview(self.bytes).toreadonly()
+        offset = 0
+        header_size = constants.PGS_SEGMENT_HEADER_SIZE
+        while offset < len(buffer):
+            if self.cancel_check:
+                self.cancel_check()
+            if len(buffer) - offset < header_size:
+                raise InvalidSegmentError(f'PGS 段头被截断，偏移量 {offset}')
+            if buffer[offset:offset + 2] != b'PG':
+                raise InvalidSegmentError(f'PGS 段标识错误，偏移量 {offset}')
+            size = header_size + int.from_bytes(buffer[offset + 11:offset + 13], 'big')
+            end = offset + size
+            if end > len(buffer):
+                raise InvalidSegmentError(f'PGS 段数据被截断，偏移量 {offset}')
+            yield self.make_segment(buffer[offset:end])
+            offset = end
 
     def iter_displaysets(self):
         ds = []
@@ -77,14 +88,20 @@ class BaseSegment:
     }
     
     def __init__(self, bytes_):
+        bytes_ = memoryview(bytes_).toreadonly()
         self.bytes = bytes_
-        if bytes_[:2] != b'PG':
-            raise InvalidSegmentError
-        self.pts = int(bytes_[2:6].hex(), base=16)/90
-        self.dts = int(bytes_[6:10].hex(), base=16)/90
+        if len(bytes_) < constants.PGS_SEGMENT_HEADER_SIZE or bytes_[:2] != b'PG':
+            raise InvalidSegmentError('PGS 段头不合法')
+        if bytes_[10] not in self.SEGMENT:
+            raise InvalidSegmentError('PGS 段类型不受支持')
+        self.pts = int.from_bytes(bytes_[2:6], 'big') / 90
+        self.dts = int.from_bytes(bytes_[6:10], 'big') / 90
         self.type = self.SEGMENT[bytes_[10]]
-        self.size = int(bytes_[11:13].hex(), base=16)
-        self.data = bytes_[13:]
+        self.size = int.from_bytes(bytes_[11:13], 'big')
+        self.data = bytes_[constants.PGS_SEGMENT_HEADER_SIZE:]
+        minimum_sizes = {PDS: 2, ODS: 11, PCS: 11, WDS: 10, END: 0}
+        if self.size != len(self.data) or self.size < minimum_sizes[bytes_[10]]:
+            raise InvalidSegmentError(f'{self.type} 段数据长度不合法')
 
     def __len__(self):
         return self.size

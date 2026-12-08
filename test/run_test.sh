@@ -15,7 +15,7 @@ BASE_URL='http://127.0.0.1:8000'
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TEST_DIR="$SCRIPT_DIR"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
-PYTHON_EXE="$PROJECT_DIR/ScriptGrid/bin/python"
+PYTHON_EXE="$PROJECT_DIR/.venv/bin/python"
 PW_DIR="$TEST_DIR/.playwright-cli"
 TEMPLATE_DIR="$TEST_DIR/templates"
 
@@ -368,7 +368,7 @@ if check_backend; then
 else
     printf '%s失败%s\n\n' "$C_RED" "$C_RESET"
     printf '%s错误: 后端服务未运行，请先启动:%s\n' "$C_RED" "$C_RESET"
-    printf '%s  cd %s && ./ScriptGrid/bin/python -m uvicorn app:app --host 0.0.0.0 --port 8000%s\n' "$C_YELLOW" "$PROJECT_DIR" "$C_RESET"
+    printf '%s  cd %s && ./.venv/bin/python -m uvicorn app:app --host 0.0.0.0 --port 8000%s\n' "$C_YELLOW" "$PROJECT_DIR" "$C_RESET"
     exit 1
 fi
 

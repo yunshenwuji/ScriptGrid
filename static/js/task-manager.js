@@ -12,6 +12,7 @@ class TaskStateManager {
         this.confirmOnLeave = false;
         this.taskType = null; // 当前任务类型
         this.currentPhase = null; // 当前任务阶段
+        this.taskId = null;
     }
     
     // 开始任务
@@ -30,6 +31,7 @@ class TaskStateManager {
         this.confirmOnLeave = false;
         this.taskType = null;
         this.currentPhase = null;
+        this.taskId = null;
     }
     
     // 检查是否应该显示关闭确认
@@ -45,12 +47,12 @@ class TaskStateManager {
         }
         
         // 默认中文消息
-        return '正在进行文件转换，离开页面将中断任务。确定要离开吗？';
+        return '离开页面不会自动取消 SUP 后台任务。如需停止，请先取消任务。确定要离开吗？';
     }
     
     // 更新任务阶段
     updatePhase(phase) {
-        console.log('TaskStateManager: 更新任务阶段 -', phase);
+        console.debug('TaskStateManager: 更新任务阶段 -', phase);
         this.currentPhase = phase;
     }
     

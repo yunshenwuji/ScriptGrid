@@ -34,7 +34,7 @@
 |------|------|
 | 后端服务 | 运行在 `http://127.0.0.1:8000`，脚本启动前需确认服务可用 |
 | 浏览器 | Microsoft Edge，无头模式（默认） |
-| Python | 使用项目虚拟环境 `ScriptGrid/Scripts/python.exe`（含 openpyxl 依赖） |
+| Python | 使用项目虚拟环境 `.venv/Scripts/python.exe`（含 openpyxl 依赖） |
 | Node.js | 需安装 `playwright-cli`（`npm install -g @playwright/cli@latest`） |
 
 ---
@@ -124,7 +124,7 @@ playwright-cli run-code "async page => { await page.reload(); await page.waitFor
 使用已有的 `test/compare.py` 脚本，通过项目虚拟环境的 Python 执行：
 
 ```powershell
-c:\ScriptGrid\ScriptGrid\Scripts\python.exe "c:\ScriptGrid\test\compare.py" "<实际输出>" "<预期输出>"
+c:\ScriptGrid\.venv\Scripts\python.exe "c:\ScriptGrid\test\compare.py" "<实际输出>" "<预期输出>"
 ```
 
 脚本返回退出码：

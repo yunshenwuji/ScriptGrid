@@ -5,5 +5,28 @@ uvicorn[standard]==0.54.0
 openpyxl==3.1.5
 python-multipart==0.0.32
 
-# SUP PGS 字幕转换相关依赖（使用 TorchfreeOCR 替代 PyTorch）
-torchfree_ocr==1.1.0
+# PP-OCRv6：官方 SDK + 官方 ONNX 模型，不安装 PaddlePaddle 或 PyTorch。
+paddleocr==3.8.0
+paddlex==3.8.0
+# 每个平台只安装一个提供 onnxruntime 模块的发行包，避免文件互相覆盖。
+# Windows 的 DirectML 发行包同时提供 CPUExecutionProvider。
+onnxruntime-directml==1.24.4; sys_platform == 'win32'
+onnxruntime==1.32.0; sys_platform != 'win32'
+# PaddleX 3.8 限制 numpy<2.4，不能直接升级到最新2.5系列。
+numpy==2.3.5
+Pillow==13.0.0
+# DirectML 的依赖随 Windows 平台锁一并管理。
+sympy==1.14.0; sys_platform == 'win32'
+
+# Linux 可选 Intel 插件由 tools/install_ocr_backend.py 通过 uv 安装到当前环境。
+# ocr-backend: openvino onnxruntime-ep-openvino==1.8.1
+
+# Trixie 缺少 intel-opencl-icd；可选 GPU 构建使用 Intel 官方 Ubuntu 24.04 配套包。
+# 最新 26.35 驱动改为 Ubuntu 26.04 构建，因此选择 26.22 配套发行版，交由 apt 校验依赖。
+# 格式：ocr-driver: 官方下载地址 SHA256；普通 pip 安装忽略这些条目。
+# ocr-driver: https://github.com/intel/intel-graphics-compiler/releases/download/v2.36.3/intel-igc-core-2_2.36.3%2B21719_amd64.deb 9e0975ac75015b431ebb2da81a802b9fd1e28a3c270313a97569cd1e6a6c6048
+# ocr-driver: https://github.com/intel/intel-graphics-compiler/releases/download/v2.36.3/intel-igc-opencl-2_2.36.3%2B21719_amd64.deb 350a52331e784bb7fb9ed42e993b5c44b7e6562fc74d2cf3102b29b6a576fa85
+# ocr-driver: https://github.com/intel/compute-runtime/releases/download/26.22.38646.4/intel-ocloc_26.22.38646.4-0_amd64.deb 25745841e66279c7ff1ff6c2d4da9ec911685c12e1c9c5609d99e4d54a364dc0
+# ocr-driver: https://github.com/intel/compute-runtime/releases/download/26.22.38646.4/intel-opencl-icd_26.22.38646.4-0_amd64.deb 6fdac2e8a2aacf844ebfd90521bf7102b3ebb44f69c1bced1a9785a7ce96a3c2
+# ocr-driver: https://github.com/intel/compute-runtime/releases/download/26.22.38646.4/libigdgmm12_22.10.0_amd64.deb 6031a63d6e8a12ce61c14efc15f2c8e727061286e3820b8594e6d00615e04d54
+# ocr-driver: https://github.com/intel/compute-runtime/releases/download/26.22.38646.4/libze-intel-gpu1_26.22.38646.4-0_amd64.deb 8bef9f24e03f826f93c076081bda13c6ac3afbd9e42b9fb8f298fab652330e2f

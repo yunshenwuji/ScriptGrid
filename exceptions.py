@@ -25,13 +25,12 @@ class SupParseError(ParseError):
     pass
 
 class OcrRecognitionError(ParseError):
-    """OCR识别错误（支持 PyTorch 和 ONNX Runtime）"""
+    """PP-OCRv6 初始化或识别过程中发生的错误。"""
     pass
 
-class LanguageDetectionError(ParseError):
-    """语言检测错误"""
-    pass
+class ConversionCancelled(SubtitleConverterError):
+    """协作取消信号，不能作为坏帧或识别失败吞掉。"""
 
-class OnnxRuntimeError(OcrRecognitionError):
-    """ONNX Runtime 相关错误"""
-    pass
+
+class TaskQueueFull(SubtitleConverterError):
+    """后台转换任务已达到准入上限。"""

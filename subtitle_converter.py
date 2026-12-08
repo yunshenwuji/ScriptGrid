@@ -10,14 +10,9 @@ import math
 import logging
 from typing import List
 
-# Configure logger for this module
+from ocr.runtime import check_cancelled, measure
+
 logger = logging.getLogger(__name__)
-logger.setLevel(logging.INFO)
-if not logger.handlers:
-    handler = logging.StreamHandler()
-    formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s')
-    handler.setFormatter(formatter)
-    logger.addHandler(handler)
 
 
 # Import local modules
@@ -300,10 +295,14 @@ def convert(input_path: str, output_path: str, conversion_type: str, placeholder
     
     try:
         # 1. 解析阶段
+        check_cancelled()
         data = _parse_input_file(input_path, conversion_type)
-        
+
         # 2. 写入阶段
-        _write_output_file(data, output_path, conversion_type, placeholder_text)
+        check_cancelled()
+        with measure('file_writing'):
+            _write_output_file(data, output_path, conversion_type, placeholder_text)
+        check_cancelled()
         
         logger.info(f"Conversion successful: {output_path}")
         
@@ -336,10 +335,14 @@ def convert_with_progress(input_path: str, output_path: str, conversion_type: st
     
     try:
         # 1. 解析阶段(支持进度回调)
+        check_cancelled()
         data = _parse_input_file(input_path, conversion_type, progress_callback, target_language)
-        
+
         # 2. 写入阶段
-        _write_output_file(data, output_path, conversion_type, placeholder_text)
+        check_cancelled()
+        with measure('file_writing'):
+            _write_output_file(data, output_path, conversion_type, placeholder_text)
+        check_cancelled()
         
         logger.info(f"Conversion with progress successful: {output_path}")
         
