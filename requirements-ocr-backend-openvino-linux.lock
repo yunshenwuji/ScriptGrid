@@ -1,0 +1,6 @@
+# Linux x64 可选 Intel 插件的哈希锁，供 tools/install_ocr_backend.py 以 --require-hashes 安装。
+# 版本须与 requirements.txt 的 "# ocr-backend: openvino" 声明一致；wheel 为 py3-none，与 Python 版本无关。
+# 哈希来源：PyPI onnxruntime-ep-openvino 1.8.1 的
+# onnxruntime_ep_openvino-1.8.1-py3-none-manylinux_2_28_x86_64.whl
+onnxruntime-ep-openvino==1.8.1 \
+    --hash=sha256:3832643158c8c187fcab6db661cde2a8c06a2b3559d95d0f2411ac0e51c5e924

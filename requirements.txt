@@ -18,10 +18,10 @@ Pillow==13.0.0
 # DirectML 的依赖随 Windows 平台锁一并管理。
 sympy==1.14.0; sys_platform == 'win32'
 
-# Linux 可选 Intel 插件由 tools/install_ocr_backend.py 通过 uv 安装到当前环境。
+# Linux Intel 插件由 tools/install_ocr_backend.py 按哈希锁通过 uv 安装到当前环境。
 # ocr-backend: openvino onnxruntime-ep-openvino==1.8.1
 
-# Trixie 缺少 intel-opencl-icd；可选 GPU 构建使用 Intel 官方 Ubuntu 24.04 配套包。
+# Trixie 缺少 intel-opencl-icd；默认 GPU 构建使用 Intel 官方 Ubuntu 24.04 配套包。
 # 最新 26.35 驱动改为 Ubuntu 26.04 构建，因此选择 26.22 配套发行版，交由 apt 校验依赖。
 # 格式：ocr-driver: 官方下载地址 SHA256；普通 pip 安装忽略这些条目。
 # ocr-driver: https://github.com/intel/intel-graphics-compiler/releases/download/v2.36.3/intel-igc-core-2_2.36.3%2B21719_amd64.deb 9e0975ac75015b431ebb2da81a802b9fd1e28a3c270313a97569cd1e6a6c6048

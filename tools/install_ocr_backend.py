@@ -28,15 +28,29 @@ def backend_requirement(backend):
     raise RuntimeError(f'requirements.txt 缺少 {backend} 版本声明')
 
 
+def plugin_lock(backend, package, version):
+    """哈希锁必须与 requirements.txt 声明一致，避免只按版本号信任镜像源提供的文件。"""
+    path = PROJECT_ROOT / f'requirements-ocr-backend-{backend}-linux.lock'
+    text = path.read_text(encoding='utf-8')
+    declaration = re.search(rf'^{re.escape(package)}==([A-Za-z0-9_.+-]+)\s*\\?$', text, re.MULTILINE)
+    if declaration is None or declaration[1] != version:
+        raise RuntimeError(f'{path.name} 与 requirements.txt 的 {backend} 版本声明不一致')
+    if not re.search(r'^\s+--hash=sha256:[0-9a-f]{64}\s*$', text, re.MULTILINE):
+        raise RuntimeError(f'{path.name} 缺少 SHA-256 哈希声明')
+    return path
+
+
 def install_plugin(index_arguments):
     """插件与标准 ORT 共存；无需独立目录，也不向 Windows 环境覆盖安装 ORT。"""
     if sys.platform != 'linux' or platform.machine().lower() not in {'x86_64', 'amd64'}:
         raise RuntimeError('当前 OpenVINO 安装入口仅面向 Linux x64；Windows 集显请使用 DirectML')
     package, version = backend_requirement('openvino')
-    command = ['uv', 'pip', 'install', '--python', sys.executable, '--only-binary', ':all:', '--no-cache']
+    lock = plugin_lock('openvino', package, version)
+    command = ['uv', 'pip', 'install', '--python', sys.executable, '--only-binary', ':all:', '--no-cache',
+               '--require-hashes', '-r', str(lock)]
     if sys.prefix == sys.base_prefix:
         command.append('--system')
-    subprocess.run([*command, f'{package}=={version}', *index_arguments], check=True)
+    subprocess.run([*command, *index_arguments], check=True)
     print('OpenVINO 插件已安装到当前 Python 环境；完成核显设备映射后设置 SCRIPTGRID_OCR_BACKEND=openvino 并重启。')
 
 

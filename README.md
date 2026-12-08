@@ -185,15 +185,17 @@ ScriptGrid/
    ```bash
    docker build -t scriptgrid:latest .
    ```
+   默认构建包含 Intel GPU 依赖（官方固定版本驱动 + `onnxruntime-ep-openvino` 哈希锁），并以 `openvino` 后端启动。纯 CPU 镜像使用 `docker build --build-arg ENABLE_INTEL_GPU=0 --build-arg OCR_BACKEND=cpu -t scriptgrid:cpu .`。
 
 3. **运行 Docker 容器**
    ```bash
-   docker run -d -p 8000:8000 --name scriptgrid-app scriptgrid:latest
+   docker run -d -p 8000:8000 --device /dev/dri --name scriptgrid-app scriptgrid:latest
    ```
    
    参数说明：
    - `-d`: 后台运行容器
    - `-p 8000:8000`: 端口映射（主机:容器）
+   - `--device /dev/dri`: 映射核显设备（默认 `openvino` 后端需要）；未映射时自动回退 CPU，也可用 `-e SCRIPTGRID_OCR_BACKEND=cpu` 强制 CPU
    - `--name scriptgrid-app`: 容器名称
 
 4. **查看运行状态**
@@ -207,12 +209,12 @@ ScriptGrid/
 
 ### OCR 资源配置与可选集显加速
 
-默认使用 CPU 与 PP-OCRv6 官方 ONNX 模型，图像缩放交给官方产线；保留置信度阈值和时间轴规则。Windows 基础依赖已包含 DirectML，但需显式启用；Linux Intel 插件需额外安装。应用启动时不会安装运行时或下载模型，修改环境变量后需要重启服务。Docker 通过 uv 安装 Linux 平台锁，在构建阶段下载并校验指定模型档位，运行阶段离线加载；构建需要访问 Hugging Face。
+本机默认使用 CPU，Docker 默认使用 Intel GPU（`openvino` 插件）；模型为 PP-OCRv6 官方 ONNX 模型，图像缩放交给官方产线，保留置信度阈值和时间轴规则。Windows 基础依赖已包含 DirectML，但需显式启用；Linux 本机运行需额外执行 `python tools/install_ocr_backend.py openvino` 安装插件。GPU 不可用时自动回退 CPU 且不切换模型档位。应用启动时不会安装运行时或下载模型，修改环境变量后需要重启服务。Docker 通过 uv 安装 Linux 平台锁与插件哈希锁，在构建阶段下载并校验指定模型档位，运行阶段离线加载；构建需要访问 Hugging Face 与 Intel 官方发布页。
 
 | 环境变量 | 本机默认值 | Docker 默认值 | 含义 |
 |---|---|---|---|
 | `SCRIPTGRID_OCR_PROFILE` | `desktop` | `low_memory` | 资源配置方案 |
-| `SCRIPTGRID_OCR_BACKEND` | `cpu` | `cpu` | `cpu`、`directml` 或实验性 `openvino` 插件 |
+| `SCRIPTGRID_OCR_BACKEND` | `cpu` | `openvino` | `cpu`、`directml` 或 `openvino` 插件；Docker 默认 `openvino`，无核显时自动回退 `cpu` |
 | `SCRIPTGRID_OCR_MODEL_TIER` | `medium` | `medium` | 两平台统一默认档位；其他档位需显式配置并另行准备 |
 | `SCRIPTGRID_OCR_MODEL_DIR` | `models/ppocrv6` | `/app/models/ppocrv6` | 可选的模型根目录 |
 | `SCRIPTGRID_OCR_INTRA_THREADS` | `4` | `2` | ONNX CPU 算子内线程数 |
