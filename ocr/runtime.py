@@ -68,8 +68,8 @@ def get_settings():
     backend = os.environ.get('SCRIPTGRID_OCR_BACKEND', constants.OCR_DEFAULT_BACKEND).lower()
     if profile not in {'desktop', 'low_memory'}:
         raise ValueError('SCRIPTGRID_OCR_PROFILE 只支持 desktop 或 low_memory')
-    if backend not in {'cpu', 'directml', 'openvino'}:
-        raise ValueError('SCRIPTGRID_OCR_BACKEND 只支持 cpu、directml 或 openvino')
+    if backend not in {'cpu', 'directml'}:
+        raise ValueError('SCRIPTGRID_OCR_BACKEND 只支持 cpu 或 directml')
     tier = os.environ.get('SCRIPTGRID_OCR_MODEL_TIER', '').lower()
     if tier not in {'', 'small', 'medium'}:
         raise ValueError('SCRIPTGRID_OCR_MODEL_TIER 只支持 small 或 medium，二者均覆盖50语种')
@@ -236,27 +236,22 @@ class ManagedSession:
         try:
             if not force_cpu and requested != 'cpu' and failure_key not in self.state.failures:
                 try:
-                    if requested == 'openvino':
-                        from ocr.openvino_backend import create_plugin_session
-                        self.state.count('session_creations')
-                        self.native = create_plugin_session(self.key[0][0], _load_ort(), get_settings())
-                    else:
-                        ort = _load_ort()
-                        if 'DmlExecutionProvider' not in ort.get_available_providers():
-                            raise RuntimeError('当前环境的运行时没有 DirectML 执行提供程序')
-                        options = ort.SessionOptions()
-                        options.intra_op_num_threads = get_settings().intra_threads
-                        options.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
-                        options.enable_mem_pattern = False
-                        if get_settings().low_memory:
-                            options.enable_cpu_mem_arena = False
-                        self.state.count('session_creations')
-                        self.native = ort.InferenceSession(
-                            self.key[0][0], sess_options=options, enable_fallback=0,
-                            providers=[('DmlExecutionProvider', {'device_id': get_settings().device_id}), 'CPUExecutionProvider'],
-                        )
-                        if 'DmlExecutionProvider' not in self.native.get_providers():
-                            raise RuntimeError('DirectML Session 未能启用 GPU')
+                    ort = _load_ort()
+                    if 'DmlExecutionProvider' not in ort.get_available_providers():
+                        raise RuntimeError('当前环境的运行时没有 DirectML 执行提供程序')
+                    options = ort.SessionOptions()
+                    options.intra_op_num_threads = get_settings().intra_threads
+                    options.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
+                    options.enable_mem_pattern = False
+                    if get_settings().low_memory:
+                        options.enable_cpu_mem_arena = False
+                    self.state.count('session_creations')
+                    self.native = ort.InferenceSession(
+                        self.key[0][0], sess_options=options, enable_fallback=0,
+                        providers=[('DmlExecutionProvider', {'device_id': get_settings().device_id}), 'CPUExecutionProvider'],
+                    )
+                    if 'DmlExecutionProvider' not in self.native.get_providers():
+                        raise RuntimeError('DirectML Session 未能启用 GPU')
                     self.backend = requested
                 except Exception as exc:
                     self._remember_failure(exc)
@@ -313,7 +308,7 @@ class ManagedSession:
             self.close()
             check_cancelled()
             self._create(force_cpu=True)
-            # OpenVINO 可能采用 ONNX 端口别名，回退时按同一模型的输入顺序重绑定。
+            # 回退时按同一模型的输入顺序重绑定，兼容 GPU 与 CPU 会话的端口命名差异。
             new_names = [item.name for item in self.native.get_inputs()]
             if len(new_names) != len(old_names):
                 raise OcrRecognitionError('后端回退后的模型输入数量不一致')

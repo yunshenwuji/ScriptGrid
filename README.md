@@ -185,17 +185,16 @@ ScriptGrid/
    ```bash
    docker build -t scriptgrid:latest .
    ```
-   默认构建包含 Intel GPU 依赖（官方固定版本驱动 + `onnxruntime-ep-openvino` 哈希锁），并以 `openvino` 后端启动。纯 CPU 镜像使用 `docker build --build-arg ENABLE_INTEL_GPU=0 --build-arg OCR_BACKEND=cpu -t scriptgrid:cpu .`。
+   镜像固定使用 CPU 推理（`SCRIPTGRID_OCR_BACKEND=cpu`），不安装任何 GPU 驱动或推理插件。
 
 3. **运行 Docker 容器**
    ```bash
-   docker run -d -p 8000:8000 --device /dev/dri --name scriptgrid-app scriptgrid:latest
+   docker run -d -p 8000:8000 --name scriptgrid-app scriptgrid:latest
    ```
    
    参数说明：
    - `-d`: 后台运行容器
    - `-p 8000:8000`: 端口映射（主机:容器）
-   - `--device /dev/dri`: 映射核显设备（默认 `openvino` 后端需要）；未映射时自动回退 CPU，也可用 `-e SCRIPTGRID_OCR_BACKEND=cpu` 强制 CPU
    - `--name scriptgrid-app`: 容器名称
 
 4. **查看运行状态**
@@ -209,12 +208,12 @@ ScriptGrid/
 
 ### OCR 资源配置与可选集显加速
 
-本机默认使用 CPU，Docker 默认使用 Intel GPU（`openvino` 插件）；模型为 PP-OCRv6 官方 ONNX 模型，图像缩放交给官方产线，保留置信度阈值和时间轴规则。Windows 基础依赖已包含 DirectML，但需显式启用；Linux 本机运行需额外执行 `python tools/install_ocr_backend.py openvino` 安装插件。GPU 不可用时自动回退 CPU 且不切换模型档位。应用启动时不会安装运行时或下载模型，修改环境变量后需要重启服务。Docker 通过 uv 安装 Linux 平台锁与插件哈希锁，在构建阶段下载并校验指定模型档位，运行阶段离线加载；构建需要访问 Hugging Face 与 Intel 官方发布页。
+本机与 Docker 默认均使用 CPU；模型为 PP-OCRv6 官方 ONNX 模型，图像缩放交给官方产线，保留置信度阈值和时间轴规则。Windows 基础依赖已包含 DirectML，但需显式启用；Linux 仅使用标准 `onnxruntime` 的 CPU 推理。GPU 不可用时自动回退 CPU 且不切换模型档位。应用启动时不会安装运行时或下载模型，修改环境变量后需要重启服务。Docker 通过 uv 安装 Linux 平台锁，在构建阶段下载并校验指定模型档位，运行阶段离线加载；构建需要访问 Hugging Face。
 
 | 环境变量 | 本机默认值 | Docker 默认值 | 含义 |
 |---|---|---|---|
 | `SCRIPTGRID_OCR_PROFILE` | `desktop` | `low_memory` | 资源配置方案 |
-| `SCRIPTGRID_OCR_BACKEND` | `cpu` | `openvino` | `cpu`、`directml` 或 `openvino` 插件；Docker 默认 `openvino`，无核显时自动回退 `cpu` |
+| `SCRIPTGRID_OCR_BACKEND` | `cpu` | `cpu` | `cpu` 或 `directml`；Docker 固定 `cpu`，无 DirectML 时自动回退 `cpu` |
 | `SCRIPTGRID_OCR_MODEL_TIER` | `medium` | `medium` | 两平台统一默认档位；其他档位需显式配置并另行准备 |
 | `SCRIPTGRID_OCR_MODEL_DIR` | `models/ppocrv6` | `/app/models/ppocrv6` | 可选的模型根目录 |
 | `SCRIPTGRID_OCR_INTRA_THREADS` | `4` | `2` | ONNX CPU 算子内线程数 |
@@ -253,29 +252,17 @@ $env:SCRIPTGRID_OCR_BACKEND = "directml"
 
 #### 场景二：极空间 NAS，Intel N305，最多 2 GB RAM
 
-先验收 CPU 低内存配置：
+NAS 容器固定使用 CPU 推理，实测该环境无法正常启用 GPU 推理：
 
 ```bash
 docker build -t scriptgrid:ocr-cpu .
 docker run -d --name scriptgrid-ocr-cpu -p 8000:8000 --memory=2g --memory-swap=2g scriptgrid:ocr-cpu
 ```
 
-可选 Intel 核显：在极空间中启用核显直通，确认容器能访问 `/dev/dri`，然后构建带用户态驱动的镜像。
+也可在极空间界面设置相应内存上限和环境变量。
 
-```bash
-docker build --build-arg ENABLE_INTEL_GPU=1 -t scriptgrid:ocr-intel .
-docker run -d --name scriptgrid-ocr-intel -p 8000:8000 --memory=2g --memory-swap=2g --device=/dev/dri:/dev/dri -e SCRIPTGRID_OCR_BACKEND=openvino scriptgrid:ocr-intel
-```
-
-两个示例共用主机端口，切换前先停止占用该端口的容器；也可在极空间界面设置相应内存上限、设备映射和环境变量。
-
-- 通过标准 `onnxruntime` 加 `onnxruntime-ep-openvino` 注册 Plugin EP，枚举并显式选择 Intel GPU、FP32、单流和 LATENCY；不使用旧 `onnxruntime-openvino` 发行包，不启用 FP16/INT8 或自动异构执行。
-- Linux 源码环境可在安装基础平台锁后运行 `python tools/install_ocr_backend.py openvino`，由 uv 将固定版本插件装入当前环境；核显驱动须由宿主机提供。
-- 默认镜像没有 GPU 插件。GPU 构建会联网下载 `requirements.txt` 中锁定的插件和 Intel 驱动包。该路线尚未完成 N305 实机与2GB容器验收。
-- Debian Trixie 仓库没有 `intel-opencl-icd`。可选构建使用 Intel Compute Runtime `26.22.38646.4` 与配套 IGC/GmmLib 官方 deb，并校验 SHA256；最新驱动改为 Ubuntu 26.04 构建，因此这里选择仍面向 Ubuntu 24.04 的配套发行版。安装由 apt 校验依赖，不添加其他发行版软件源。
-- 这些驱动包的 Debian/NAS 兼容性和 OpenVINO 的实际峰值内存仍须在目标机验证；可选构建若依赖不满足会明确失败，不伪装成 GPU 安装成功。
-- 缺少设备、权限或算子支持，以及可捕获的推理错误会回退 ONNX CPU。若进程被系统 OOM 杀死，无法在进程内回退；2 GB 是验收约束，不是对任意文件的内存保证。
-- 不需要集显时使用默认 CPU 镜像即可；已安装 GPU 的镜像也可设置 `SCRIPTGRID_OCR_BACKEND=cpu`。
+- 镜像不安装任何 GPU 驱动或推理插件，无需映射 `/dev/dri`，也无需设置 `SCRIPTGRID_OCR_BACKEND`。
+- 可捕获的推理错误会回退 ONNX CPU。若进程被系统 OOM 杀死，无法在进程内回退；2 GB 是验收约束，不是对任意文件的内存保证。
 
 #### 状态、取消和资源回收
 
@@ -320,7 +307,7 @@ playwright-cli -s=ocr-verification close
 1. 在同一机器上记录新旧引擎及各自依赖，按独立人工真值比较 CER、漏行和阅读顺序；时间轴单独核对，不覆盖黄金样本。
 2. 分别记录首次转换、连续第二次转换、自动/手动语言、重复帧、多行和高分辨率字幕的耗时与内存峰值。
 3. 检查队列满、排队取消、识别中取消、SSE 重连、下载中断、结果过期和部分帧失败提示。
-4. 分别对比 DirectML/OpenVINO 与 CPU 的输出，在 N305 的实际 2 GB 限额下运行代表性长文件；显存、驱动及原生运行时内存同样需要考虑。
+4. 对比 DirectML 与 CPU 的输出；在 N305 的实际 2 GB 限额下用 CPU 运行代表性长文件并记录内存峰值。
 5. 可选后端未通过准确率或内存验收时继续使用 CPU，不通过减少字幕帧或改变过滤规则来取得“提速”。
 
 ### 停止服务

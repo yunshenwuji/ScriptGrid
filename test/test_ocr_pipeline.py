@@ -171,20 +171,25 @@ class RuntimeTests(unittest.TestCase):
         self.ort.InferenceSession.assert_not_called()
 
     def test_gpu_run_failure_rebinds_inputs_and_remembers_fallback(self):
-        gpu = FakeSession(self.paths[0], inputs='openvino_alias')
+        gpu = FakeSession(self.paths[0], inputs='gpu_alias')
+        gpu.get_providers = lambda: ['DmlExecutionProvider', 'CPUExecutionProvider']
         gpu.run = Mock(side_effect=RuntimeError('模拟 GPU 故障'))
+        cpu = FakeSession(self.paths[0])
+        self.ort.get_available_providers = lambda: ['DmlExecutionProvider', 'CPUExecutionProvider']
+        create = Mock(side_effect=[gpu, cpu, FakeSession(self.paths[0])])
         state = runtime.get_state()
         state.failures.clear()
-        with patch.object(runtime, 'get_settings', return_value=replace(SETTINGS, backend='openvino')):
-            with patch('ocr.openvino_backend.create_plugin_session', return_value=gpu) as factory:
+        with patch.object(runtime, 'get_settings', return_value=replace(SETTINGS, backend='directml')):
+            with patch.object(self.ort, 'InferenceSession', create):
                 session = state.session('detection', self.paths[0])
-                session.run(None, {'openvino_alias': np.zeros((1,), dtype=np.float32)})
+                session.run(None, {'gpu_alias': np.zeros((1,), dtype=np.float32)})
                 self.assertTrue(gpu.closed)
                 self.assertEqual(session.backend, 'cpu')
-                self.assertIn('input', self.created[-1][0].calls[0])
+                self.assertIn('input', cpu.calls[0])
                 state.release()
                 state.session('detection', self.paths[0])
-                self.assertEqual(factory.call_count, 1)
+                self.assertEqual(create.call_count, 3)
+                self.assertEqual(create.call_args.kwargs['providers'], ['CPUExecutionProvider'])
         self.assertEqual(runtime.task_metrics()['counts']['backend_fallbacks'], 1)
 
     def test_directml_uses_sequential_session_and_disabled_memory_pattern(self):
@@ -250,54 +255,6 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(runtime.task_metrics()['counts']['ocr_failures'], 1)
 
 
-class OpenVinoAdapterTests(unittest.TestCase):
-    def setUp(self):
-        from ocr import openvino_backend
-        self.backend = openvino_backend
-        self.device = SimpleNamespace(ep_name='OpenVINO', ep_metadata={'ov_device': 'GPU.0'})
-        self.plugin = SimpleNamespace(get_ep_name=lambda: 'OpenVINO', get_library_path=lambda: 'mock-plugin')
-        self.options = SimpleNamespace(add_provider_for_devices=Mock())
-        self.session = SimpleNamespace(get_providers=lambda: ['OpenVINO', 'CPUExecutionProvider'])
-        self.ort = SimpleNamespace(
-            register_execution_provider_library=Mock(),
-            get_ep_devices=Mock(return_value=[self.device]),
-            SessionOptions=lambda: self.options,
-            ExecutionMode=SimpleNamespace(ORT_SEQUENTIAL='sequential'),
-            InferenceSession=Mock(return_value=self.session),
-        )
-        patches = [patch.dict(sys.modules, {'onnxruntime_ep_openvino': self.plugin}),
-                   patch.object(openvino_backend, '_registered_runtime', None)]
-        for item in patches:
-            item.start()
-            self.addCleanup(item.stop)
-
-    def test_plugin_keeps_fp32_single_stream_and_explicit_gpu(self):
-        import json
-        settings = replace(SETTINGS, backend='openvino', profile='low_memory')
-        result = self.backend.create_plugin_session('model.onnx', self.ort, settings)
-        self.assertIs(result, self.session)
-        devices, parameters = self.options.add_provider_for_devices.call_args.args
-        self.assertEqual(devices, [self.device])
-        self.assertEqual(json.loads(parameters['load_config']), {'GPU.0': {
-            'INFERENCE_PRECISION_HINT': 'f32', 'NUM_STREAMS': '1', 'PERFORMANCE_HINT': 'LATENCY'}})
-        self.assertFalse(self.options.enable_mem_pattern)
-        self.assertFalse(self.options.enable_cpu_mem_arena)
-        self.assertNotIn('providers', self.ort.InferenceSession.call_args.kwargs)
-        self.assertEqual(self.ort.InferenceSession.call_args.kwargs['enable_fallback'], 0)
-        self.backend.create_plugin_session('model.onnx', self.ort, settings)
-        self.ort.register_execution_provider_library.assert_called_once()
-
-    def test_missing_requested_gpu_does_not_silently_select_another_device(self):
-        with self.assertRaisesRegex(RuntimeError, 'GPU.1'):
-            self.backend.create_plugin_session('model.onnx', self.ort, replace(SETTINGS, device_id=1))
-        self.ort.InferenceSession.assert_not_called()
-
-    def test_cpu_only_session_is_not_reported_as_gpu(self):
-        self.session.get_providers = lambda: ['CPUExecutionProvider']
-        with self.assertRaisesRegex(RuntimeError, '不能将 CPU'):
-            self.backend.create_plugin_session('model.onnx', self.ort, SETTINGS)
-
-
 class RuntimeImportTests(unittest.TestCase):
     def test_single_distribution_imports_normally_without_changing_paths(self):
         for package in ('onnxruntime', 'onnxruntime-directml'):
@@ -329,38 +286,6 @@ class RuntimeImportTests(unittest.TestCase):
                 with patch.object(runtime.importlib, 'import_module', side_effect=ImportError('模拟 DLL 故障')):
                     with self.assertRaisesRegex(OcrRecognitionError, '平台锁'):
                         runtime._load_ort()
-
-
-class BackendInstallerTests(unittest.TestCase):
-    def test_only_openvino_remains_an_optional_install(self):
-        from tools.install_ocr_backend import backend_requirement
-        package, version = backend_requirement('openvino')
-        self.assertEqual(package, 'onnxruntime-ep-openvino')
-        self.assertTrue(version)
-        with self.assertRaises(RuntimeError):
-            backend_requirement('directml')
-
-    def test_openvino_installs_with_uv_into_current_interpreter(self):
-        from tools import install_ocr_backend as installer
-        for prefix in ('/app/.venv', '/usr/local'):
-            with self.subTest(prefix=prefix), patch.object(installer.sys, 'platform', 'linux'):
-                with patch.object(installer.platform, 'machine', return_value='x86_64'):
-                    with patch.object(installer.sys, 'prefix', prefix), patch.object(installer.sys, 'base_prefix', '/usr/local'):
-                        with patch.object(installer.subprocess, 'run') as run:
-                            installer.install_plugin(['--index-url', 'https://pypi.org/simple'])
-                            command = run.call_args.args[0]
-                            self.assertEqual(command[:3], ['uv', 'pip', 'install'])
-                            self.assertEqual(command[command.index('--python') + 1], sys.executable)
-                            self.assertEqual('--system' in command, prefix == '/usr/local')
-                            self.assertNotIn('--target', command)
-                            self.assertTrue(run.call_args.kwargs['check'])
-
-    def test_windows_rejects_linux_plugin_install_without_modifying_environment(self):
-        from tools import install_ocr_backend as installer
-        with patch.object(installer.sys, 'platform', 'win32'), patch.object(installer.subprocess, 'run') as run:
-            with self.assertRaisesRegex(RuntimeError, 'Linux'):
-                installer.install_plugin([])
-            run.assert_not_called()
 
 
 class DependencyLockTests(unittest.TestCase):

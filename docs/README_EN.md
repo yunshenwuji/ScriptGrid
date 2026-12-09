@@ -183,17 +183,16 @@ ScriptGrid/
    ```bash
    docker build -t scriptgrid:latest .
    ```
-   The default build installs the Intel GPU dependencies (pinned official drivers plus the `onnxruntime-ep-openvino` hash lock) and starts with the `openvino` backend. For a CPU-only image use `docker build --build-arg ENABLE_INTEL_GPU=0 --build-arg OCR_BACKEND=cpu -t scriptgrid:cpu .`.
+   The image always runs CPU inference (`SCRIPTGRID_OCR_BACKEND=cpu`) and installs no GPU drivers or inference plugins.
 
 3. **Run Docker Container**
    ```bash
-   docker run -d -p 8000:8000 --device /dev/dri --name scriptgrid-app scriptgrid:latest
+   docker run -d -p 8000:8000 --name scriptgrid-app scriptgrid:latest
    ```
    
    Parameter explanation:
    - `-d`: Run container in background
    - `-p 8000:8000`: Port mapping (host:container)
-   - `--device /dev/dri`: Maps the Intel GPU device required by the default `openvino` backend; without it the runtime falls back to CPU, and `-e SCRIPTGRID_OCR_BACKEND=cpu` forces CPU
    - `--name scriptgrid-app`: Container name
 
 4. **Check Running Status**
@@ -208,11 +207,11 @@ ScriptGrid/
 ### OCR deployment and verification
 
 - `requirements.txt` is the only manually maintained dependency declaration. Regenerate both platform locks using `python tools/lock_dependencies.py`, including after Dependabot updates; run `--check` to detect stale direct pins.
-- Default backend: CPU for local runs, `openvino` (Intel GPU) for Docker with automatic CPU fallback. Both `SCRIPTGRID_OCR_PROFILE=desktop` and `low_memory` default to medium. The low-memory profile retains one worker and its existing thread/cache limits; it does not select a smaller model. Medium declares 50-language coverage.
+- Default backend: CPU for both local runs and Docker. Both `SCRIPTGRID_OCR_PROFILE=desktop` and `low_memory` default to medium. The low-memory profile retains one worker and its existing thread/cache limits; it does not select a smaller model. Medium declares 50-language coverage.
 - Model files live in `models/ppocrv6`, with pinned revisions and hashes in `ocr/model_manifest.json`. Set `SCRIPTGRID_OCR_MODEL_DIR` to change the root. No runtime model downloads occur.
-- Docker remains on Python 3.13 and uses uv to install the Linux platform lock plus the pinned OpenVINO plugin hash lock. It downloads and verifies the medium model pair by default, matching local deployment. Local model assets retain only medium weights. Runtime is offline; host models are excluded from the build context. The NAS 2 GB limit still requires acceptance with medium; low-memory settings are not a peak-memory guarantee.
+- Docker remains on Python 3.13 and uses uv to install the Linux platform lock. It downloads and verifies the medium model pair by default, matching local deployment. Local model assets retain only medium weights. Runtime is offline; host models are excluded from the build context. The NAS 2 GB limit still requires acceptance with medium; low-memory settings are not a peak-memory guarantee.
 - Windows DirectML is included in the regular environment through the Windows lock. CPU remains the default; set `SCRIPTGRID_OCR_BACKEND=directml` and restart to use GPU. Both providers share the same installed runtime; there is no external runtime directory or import-path injection. Mixed ORT distributions are rejected before native import.
-- Linux Intel GPU support uses standard `onnxruntime` plus `onnxruntime-ep-openvino` Plugin EP, with explicit device selection, FP32 and one stream. Docker installs it by default; for a local Linux run install it into the current environment using `python tools/install_ocr_backend.py openvino`, which invokes uv with `--require-hashes` against `requirements-ocr-backend-openvino-linux.lock`. The NAS N305 / 2 GB container and drivers still require hardware acceptance. GPU failure falls back to CPU without changing model tier; a native DLL import failure requires environment repair.
+- Linux uses the standard `onnxruntime` CPU provider only; no Intel GPU plugin or user-space driver is installed, and no GPU device mapping is required. GPU failure falls back to CPU without changing model tier; a native DLL import failure requires environment repair.
 - `GET /api/ocr/status` reports initialized sessions, requested/actual backends, fallback reasons and counters without loading models. A listed provider does not prove every operator executes on the GPU.
 - Use one Uvicorn worker. Existing queue, cancellation, SSE and download leases remain in place. Pure SUP timeline conversion never initializes OCR.
 - Run unit tests with `python -m unittest discover -s test -p "test_*.py"` and existing format goldens with `python test/verify_ocr_cpu.py formats`. This helper now only supports `formats` and `fixtures`, without loading OCR or historical source code. For real OCR, convert the same SUP three times through the page and inspect `/api/ocr/status` for session reuse and backend fallback. Compare recognition against independent ground truth, not byte equality with the previous engine's mistakes. Never overwrite goldens to hide differences.
