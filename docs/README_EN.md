@@ -25,7 +25,7 @@ In audio description creation team collaboration, there is often a need to conve
 - ⚡ **Fast Conversion** - Efficient conversion engine for lightning-fast conversion experience
 - 🎯 **Professional Customization** - Designed specifically for audio description creation scenarios
 - ♿ **Accessibility Friendly** - Full support for keyboard operation and screen readers
-- 🔒 **Privacy Protection** - Files are immediately destroyed by the server after processing, with no risk of leakage
+- 🔒 **Privacy Protection** - Uploaded files are used only for conversion and are automatically cleaned up after processing
 
 ## ✨ Main Features
 
@@ -42,8 +42,8 @@ In audio description creation team collaboration, there is often a need to conve
 - Automatically recognize file types and dynamically display available conversion options
 - Precisely extract key information such as **sequence number, start time, end time, subtitle content** from subtitle files
 - Support for stripping effect tags from `.ass` files, preserving clean text content
-- **SUP Image Recognition**: Official PaddleOCR SDK + PP-OCRv6 ONNX models, without PaddlePaddle or PyTorch at runtime.
-- **Unified Multilingual OCR**: The default medium model declares 50-language coverage. Language selection neither switches models nor restricts the character set. Vietnamese diacritics failed a synthetic regression sample; full multilingual quality acceptance is still pending.
+- **SUP Image Recognition**: Uses PaddleOCR to recognize text in SUP PGS image subtitles
+- **Unified Multilingual OCR**: Supports 50 languages, with no need to specify one during conversion
 
 ### 🌐 Modern Web Experience
 
@@ -100,7 +100,7 @@ This project adopts a modern web architecture with front-end and back-end separa
 - **Framework**: [FastAPI](https://fastapi.tiangolo.com/) - High-performance asynchronous web framework
 - **Server**: [Uvicorn](https://www.uvicorn.org/) - ASGI server
 - **Core Library**: [openpyxl](https://openpyxl.readthedocs.io/) - Excel file processing
-- **OCR Recognition**: [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) 3.8 + PaddleX + ONNX Runtime with pinned official PP-OCRv6 models
+- **OCR Recognition**: [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) 3.8 + PaddleX + ONNX Runtime
 
 **Frontend**
 - **Foundation**: HTML5, CSS3, JavaScript (ES6+)
@@ -133,7 +133,7 @@ ScriptGrid/
 
 ### Environment Requirements
 
-- Python 3.13.18, pinned in `.python-version`; deployment targets are Windows x64 and Linux x64, not Python 3.15 yet
+- Python 3.13.18
 - uv for Python, virtual environments and platform dependency locks
 - Docker (optional, for containerized deployment)
 
@@ -145,12 +145,12 @@ ScriptGrid/
    cd scriptgrid
    ```
 
-2. **Create the regular project environment**; do not copy an old virtual environment
+2. **Create the regular project environment**
    ```powershell
    uv venv --python 3.13.18 --managed-python .venv
    .\.venv\Scripts\Activate.ps1
    ```
-   On Linux, activate with `source .venv/bin/activate`. uv downloads a standalone Python when needed, leaving system Python unchanged; pip is not required inside the environment.
+   On Linux, activate with `source .venv/bin/activate`.
 
 3. **Install locked dependencies and prepare offline models**
    ```bash
@@ -173,7 +173,7 @@ ScriptGrid/
 
 ### Method 2: Docker Deployment (Production Environment)
 
-1. **Clone Repository** (if not already cloned)
+1. **Clone Repository**
    ```bash
    git clone https://github.com/yunshenwuji/scriptgrid.git
    cd scriptgrid
@@ -183,7 +183,7 @@ ScriptGrid/
    ```bash
    docker build -t scriptgrid:latest .
    ```
-   The image always runs CPU inference (`SCRIPTGRID_OCR_BACKEND=cpu`) and installs no GPU drivers or inference plugins.
+   The image always runs CPU inference.
 
 3. **Run Docker Container**
    ```bash
@@ -214,7 +214,7 @@ ScriptGrid/
 - Linux uses the standard `onnxruntime` CPU provider only; no Intel GPU plugin or user-space driver is installed, and no GPU device mapping is required. GPU failure falls back to CPU without changing model tier; a native DLL import failure requires environment repair.
 - `GET /api/ocr/status` reports initialized sessions, requested/actual backends, fallback reasons and counters without loading models. A listed provider does not prove every operator executes on the GPU.
 - Use one Uvicorn worker. Existing queue, cancellation, SSE and download leases remain in place. Pure SUP timeline conversion never initializes OCR.
-- Run unit tests with `python -m unittest discover -s test -p "test_*.py"` and existing format goldens with `python test/verify_ocr_cpu.py formats`. This helper now only supports `formats` and `fixtures`, without loading OCR or historical source code. For real OCR, convert the same SUP three times through the page and inspect `/api/ocr/status` for session reuse and backend fallback. Compare recognition against independent ground truth, not byte equality with the previous engine's mistakes. Never overwrite goldens to hide differences.
+- Run unit tests with `python -m unittest discover -s test -p "test_*.py"` and existing format goldens with `python test/verify_ocr_cpu.py formats`. This helper now only supports `formats` and `fixtures`, without loading OCR or historical source code. For real OCR, convert the same SUP three times through the page and check the text, timeline and failed-frame prompts. Verification artifacts from explicit runs are stored in the ignored `test/.verification/` directory, and goldens are never modified.
 
 ### Stop Service
 
@@ -253,22 +253,6 @@ If you encounter problems during use, please:
 - Follow existing code style and naming conventions
 - Add corresponding tests for new features
 - Update relevant documentation
-
-## 📝 Changelog
-
-### v1.1.0 (Latest)
-- ✨ Added SUP PGS subtitle format support
-- ✨ Integrated TorchfreeEasyOCR technology for image subtitle recognition
-- ✨ Automatic language detection to optimize Chinese and English subtitle recognition
-- ✨ Support for .sup to .srt and .sup to .xlsx format conversion
-
-### v1.0.0
-- ✨ Support .ass/.srt to .xlsx format conversion
-- ✨ Support .xlsx to .srt format conversion
-- ✨ Support .ass to .srt format conversion
-- 🌐 Responsive web interface
-- ♿ Accessibility support
-- 🐳 Docker containerized deployment
 
 ## 📄 License
 

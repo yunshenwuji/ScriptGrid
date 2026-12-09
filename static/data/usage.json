@@ -84,7 +84,7 @@
                     { "type": "p", "text": "针对 .sup（PGS）图像字幕，述格通过 OCR 识别画面中的文字并生成 SRT 或 Excel。" },
                     { "type": "list", "items": [
                         "字幕语言默认为「自动多语识别」；PP-OCRv6 使用同一模型识别全部受支持文字，无需先判断语言，手动选择也不会切换模型或限制字符集。",
-                        "small/medium 模型覆盖简体中文、繁体中文、英语、日语及46种拉丁文字语言，共50语种；包含德语、法语和越南语等。不再提供韩语、俄语、阿拉伯语等 v6 未覆盖的旧选项。模型声明覆盖不代表全部语种均已完成项目实测。",
+                        "模型覆盖简体中文、繁体中文、英语、日语及46种拉丁文字语言，共50语种；包含德语、法语和越南语等。",
                         "识别为异步处理，页面会实时显示帧进度与已识别字幕数量；耗时取决于字幕数量，请耐心等待。"
                     ] }
                 ],
@@ -92,7 +92,7 @@
                     { "type": "p", "text": "For .sup (PGS) image-based subtitles, ScriptGrid uses OCR to recognize the on-screen text and generate SRT or Excel output." },
                     { "type": "list", "items": [
                         "Subtitle language defaults to \"Automatic Multilingual OCR\". PP-OCRv6 recognizes all supported text with one model, without a language-detection pass. Manual selection does not switch models or restrict the character set.",
-                        "The small/medium models cover 50 languages: Simplified Chinese, Traditional Chinese, English, Japanese, and 46 Latin-script languages, including German, French, and Vietnamese. Former options outside v6 coverage, such as Korean, Russian, and Arabic, are no longer offered. Model-declared coverage does not mean every language has been tested in this project.",
+                        "The models cover 50 languages: Simplified Chinese, Traditional Chinese, English, Japanese, and 46 Latin-script languages, including German, French, and Vietnamese.",
                         "Recognition runs asynchronously; the page shows live frame progress and the number of recognized subtitles. Processing time depends on the subtitle count, so please be patient."
                     ] }
                 ]

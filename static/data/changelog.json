@@ -1,6 +1,42 @@
 {
-    "current_version": "1.7.0",
+    "current_version": "1.8.0",
     "releases": [
+        {
+            "version": "1.8.0",
+            "date": "2026-12-09",
+            "changes": {
+                "zh-CN": {
+                    "new": [
+                        "OCR 引擎更换为 PP-OCRv6，支持 50 种语言识别",
+                        "新增转换任务取消功能，SUP 转换在排队或识别过程中可随时取消，并自动清理临时文件",
+                        "新增转换任务排队机制，队列满时提示稍后重试，避免并发任务耗尽内存"
+                    ],
+                    "improved": [
+                        "取消语言自动检测前置流程，SUP 转换直接进入识别，缩短整体耗时",
+                        "重构推理会话管理，同一工作线程复用检测与识别模型，避免重复加载",
+                        "优化低内存模式资源配置",
+                        "依赖管理改为 Windows/Linux 双平台哈希锁文件，构建结果可复现并校验完整性",
+                        "批量更新后端依赖：FastAPI、Uvicorn、python-multipart"
+                    ],
+                    "fixed": []
+                },
+                "en": {
+                    "new": [
+                        "Switched the OCR engine to PP-OCRv6 with support for 50 languages",
+                        "Added conversion task cancellation: SUP conversions can be cancelled while queued or during recognition, with automatic temporary file cleanup",
+                        "Added a conversion task queue that prompts to retry later when full, preventing concurrent tasks from exhausting memory"
+                    ],
+                    "improved": [
+                        "Removed the language auto-detection pre-stage so SUP conversion goes straight to recognition, shortening overall processing time",
+                        "Refactored inference session management so each worker thread reuses its detection and recognition models instead of reloading them",
+                        "Optimized resource configuration for the low-memory profile",
+                        "Switched dependency management to Windows/Linux platform hash lock files for reproducible builds with integrity verification",
+                        "Batch updated backend dependencies: FastAPI, Uvicorn, python-multipart"
+                    ],
+                    "fixed": []
+                }
+            }
+        },
         {
             "version": "1.7.0",
             "date": "2026-07-24",

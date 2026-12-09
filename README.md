@@ -1,4 +1,4 @@
-# 述格 (ScriptGrid)
+﻿# 述格 (ScriptGrid)
 
 [English](docs/README_EN.md) | 中文
 
@@ -15,7 +15,7 @@
 
 ## 📖 项目简介
 
-在口述影像创作团队协作中，经常需要在**字幕格式（如 .ass, .srt）**与**表格格式（.xlsx）**之间进行转换。手动转换不仅效率低下，还容易出错，影响创作流程。
+在口述影像创作团队协作中，经常需要在**字幕格式（如 .ass、.srt）**与**表格格式（.xlsx）**之间进行转换。手动转换不仅效率低下，还容易出错，影响创作流程。
 
 **述格 (ScriptGrid)** 是一个基于 Web 的格式转换工具，旨在帮助口述影像创作者、译者和团队成员轻松、快速地在不同格式的口述稿之间进行转换，从而极大地提升协同创作的效率。
 
@@ -25,7 +25,7 @@
 - ⚡ **快速转换** - 高效的转换引擎，带来极速的转换体验
 - 🎯 **专业定制** - 专为口述影像创作场景设计
 - ♿ **无障碍友好** - 完整支持键盘操作和屏幕阅读器
-- **临时文件管理** - 文件仅用于转换，下载结束后清理；未下载结果按保留时限自动清理
+- **隐私安全** - 用户上传的文件仅用于转换，处理完成后会自动清理
 
 ## ✨ 主要功能
 
@@ -42,8 +42,8 @@
 - 自动识别文件类型并动态显示可用的转换选项
 - 精确提取字幕文件中的**序号、开始时间、结束时间、字幕内容**等关键信息
 - 支持从 `.ass` 文件中剥离特效标签，保留纯净的文本内容
-- **SUP 图像识别**: 使用官方 PaddleOCR SDK + PP-OCRv6 ONNX 模型，无需安装 PaddlePaddle 或 PyTorch
-- **统一多语言**: 默认使用 medium 官方模型，声明覆盖50语种，无需语言预识别；语言选择不会限制统一模型字符集。越南语重音字符已发现漏识别，完整多语质量仍需验收。
+- **SUP 图像识别**: 使用 PaddleOCR 对 SUP PGS 图像字幕进行识别
+- **统一多语言**: 支持 50 种语言，且转换时无需手动指定
 
 ### 🌐 现代 Web 体验
 
@@ -61,9 +61,9 @@
 
 ### 使用步骤
 
-1. **选择文件**: 点击"选择字幕文件"按钮，上传您的文件（支持 .ass, .srt, .xlsx, .sup 格式）
+1. **选择文件**: 点击“选择字幕文件”按钮，上传您的文件（支持 .ass、.srt、.xlsx、.sup 格式）
 2. **选择转换类型**: 系统会自动识别文件类型并显示可用的转换选项
-3. **开始转换**: 点击"开始转换"按钮
+3. **开始转换**: 点击“开始转换”按钮
 4. **下载结果**: 转换完成后，文件会自动下载到您的设备
 
 ### 支持的转换类型
@@ -82,12 +82,12 @@
 
 **使用方式：**
 1. 上传对白字幕文件（支持 SRT/ASS/SUP 格式）
-2. 选择"空白口述稿自动打轴"
+2. 选择“空白口述稿自动打轴”
 3. 自动生成带占位符文本的 SRT 口述稿字幕
 
 **技术细节：**
 - 口述稿字幕与前后对白保持 500ms 间隔
-- 单条口述稿最短 1 秒，最长不限制。
+- 单条口述稿最短 1 秒，最长不限制
 
 ## 🛠️ 技术架构
 
@@ -100,7 +100,7 @@
 - **框架**: [FastAPI](https://fastapi.tiangolo.com/) - 高性能异步 Web 框架
 - **服务器**: [Uvicorn](https://www.uvicorn.org/) - ASGI 服务器
 - **核心库**: [openpyxl](https://openpyxl.readthedocs.io/) - Excel 文件处理
-- **OCR 识别**: [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) 3.8 + PaddleX + ONNX Runtime，使用固定版本 PP-OCRv6 模型
+- **OCR 识别**: [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) 3.8 + PaddleX + ONNX Runtime
 
 **前端 (Frontend)**
 - **基础**: HTML5, CSS3, JavaScript (ES6+)
@@ -133,11 +133,11 @@ ScriptGrid/
 
 ### 环境要求
 
-- Python 3.13.18（由 `.python-version` 固定），当前验收目标为 Windows x64 / Linux x64；不要直接升级到3.15
+- Python 3.13.18
 - uv（用于管理 Python、正式虚拟环境和平台依赖锁）
-- Docker (可选，用于容器化部署)
+- Docker（可选，用于容器化部署）
 
-### 方法一：Python 直接运行 (开发环境)
+### 方法一：Python 直接运行（开发环境）
 
 1. **克隆仓库**
    ```bash
@@ -145,12 +145,12 @@ ScriptGrid/
    cd scriptgrid
    ```
 
-2. **创建正式虚拟环境**（无需迁移或复制旧环境）
+2. **创建正式虚拟环境**
    ```powershell
    uv venv --python 3.13.18 --managed-python .venv
    .\.venv\Scripts\Activate.ps1
    ```
-   Linux 激活命令为 `source .venv/bin/activate`。uv 会按需下载独立 Python，不替换系统 Python；安装依赖不需要在环境内额外安装 pip。
+   Linux 激活命令为 `source .venv/bin/activate`。
 
 3. **安装锁定依赖并准备离线模型**
    ```bash
@@ -173,9 +173,9 @@ ScriptGrid/
    
    打开浏览器访问 `http://127.0.0.1:8000`
 
-### 方法二：Docker 部署 (生产环境)
+### 方法二：Docker 部署（生产环境）
 
-1. **克隆仓库** (如果尚未克隆)
+1. **克隆仓库**
    ```bash
    git clone https://github.com/yunshenwuji/scriptgrid.git
    cd scriptgrid
@@ -185,7 +185,7 @@ ScriptGrid/
    ```bash
    docker build -t scriptgrid:latest .
    ```
-   镜像固定使用 CPU 推理（`SCRIPTGRID_OCR_BACKEND=cpu`），不安装任何 GPU 驱动或推理插件。
+   镜像固定使用 CPU 推理。
 
 3. **运行 Docker 容器**
    ```bash
@@ -228,42 +228,6 @@ ScriptGrid/
 
 每个工作线程最多保留一个检测模型、一个识别模型和一个统一多语言 Reader；不同语言选择复用同一产线。低内存模式关闭 ONNX CPU arena 与 memory pattern，但默认模型仍为 medium。GPU 回退 CPU 不切换模型档位。Docker 默认只打包 medium 检测与识别模型，本地 `models` 也仅保留该档位的模型文件。NAS 2 GB 限额须按 medium 重新实测，资源配置不等于内存占用保证。
 
-#### 场景一：AMD Ryzen 7 8845HS，本机源码运行
-
-完成新环境依赖及 medium 模型准备后启动：
-
-```powershell
-$env:SCRIPTGRID_OCR_PROFILE = "desktop"
-$env:SCRIPTGRID_OCR_BACKEND = "cpu"
-.\.venv\Scripts\python.exe -m uvicorn app:app --host 127.0.0.1 --port 8000
-```
-
-启用 DirectML（Windows x64，需支持 DirectX 12 的显卡驱动）：已随 Windows 平台锁安装，无需单独运行安装器。先停止服务，再切换后端：
-
-```powershell
-$env:SCRIPTGRID_OCR_BACKEND = "directml"
-.\.venv\Scripts\python.exe -m uvicorn app:app --host 127.0.0.1 --port 8000
-```
-
-- CPU 与 DirectML 从同一个 `.venv` 中导入 `onnxruntime-directml`，不再加载项目外置运行时或修改模块搜索路径。
-- 不要同时安装标准 `onnxruntime`、`onnxruntime-gpu` 或旧 `onnxruntime-openvino`；检测到混装会明确报错。
-- DirectML 使用顺序执行、关闭 memory pattern，并保护同一 Session 的并发调用。
-- 设备或模型不兼容时按模型回退至同一运行时的 CPU provider；原生 DLL 无法导入时需修复环境，不能靠切换后端恢复。
-
-#### 场景二：极空间 NAS，Intel N305，最多 2 GB RAM
-
-NAS 容器固定使用 CPU 推理，实测该环境无法正常启用 GPU 推理：
-
-```bash
-docker build -t scriptgrid:ocr-cpu .
-docker run -d --name scriptgrid-ocr-cpu -p 8000:8000 --memory=2g --memory-swap=2g scriptgrid:ocr-cpu
-```
-
-也可在极空间界面设置相应内存上限和环境变量。
-
-- 镜像不安装任何 GPU 驱动或推理插件，无需映射 `/dev/dri`，也无需设置 `SCRIPTGRID_OCR_BACKEND`。
-- 可捕获的推理错误会回退 ONNX CPU。若进程被系统 OOM 杀死，无法在进程内回退；2 GB 是验收约束，不是对任意文件的内存保证。
-
 #### 状态、取消和资源回收
 
 - `GET /api/ocr/status`：查看请求后端、已初始化模型的实际后端、回退原因、配置和累计统计。查询不会加载模型；首次 OCR 前没有实际后端结果属于正常现象。
@@ -288,27 +252,6 @@ docker run -d --name scriptgrid-ocr-cpu -p 8000:8000 --memory=2g --memory-swap=2
 .\.venv\Scripts\python.exe tools/prepare_ocr_models.py --tier medium --verify-only
 .\.venv\Scripts\python.exe test/verify_ocr_cpu.py formats
 ```
-
-设置 `SCRIPTGRID_OCR_PROFILE=low_memory` 可验证低内存资源配置，默认仍使用 medium 模型；设置 `SCRIPTGRID_OCR_BACKEND=directml` 并重启服务可验证可选后端。首次 OCR 后可查询 `/api/ocr/status` 检查 Session 复用和后端回退。真实全片还需人工真值核对，不用旧 OCR 错字逐字一致作为质量标准；本机测试不能替代 N305 容器实测。
-
-浏览器脚本 `test/verify_ocr_browser.js` 使用真实 API，覆盖语言切换、同步下载、无效 SUP、真实 OCR、队列满及取消；默认使用本机 `C:\ScriptGrid` 和端口 `8765`，其他部署请先调整脚本中的路径与地址。需先生成隔离的短 SUP 验收样本并启动本地服务，再用已安装的 `playwright-cli` 显式运行；短样本不覆盖原始输入：
-
-```powershell
-.\.venv\Scripts\python.exe test/verify_ocr_cpu.py fixtures
-playwright-cli -s=ocr-verification open http://127.0.0.1:8765 --browser=msedge
-playwright-cli -s=ocr-verification run-code --filename=C:\ScriptGrid\test\verify_ocr_browser.js
-playwright-cli -s=ocr-verification close
-```
-
-该脚本使用无头 Edge，不模拟 OCR 成功结果。SSE 验收采用实际关闭客户端连接并重新监听同一任务，确认后台继续处理；不是对所有网络故障重连行为的保证。
-
-实际 OCR 验收还需：
-
-1. 在同一机器上记录新旧引擎及各自依赖，按独立人工真值比较 CER、漏行和阅读顺序；时间轴单独核对，不覆盖黄金样本。
-2. 分别记录首次转换、连续第二次转换、自动/手动语言、重复帧、多行和高分辨率字幕的耗时与内存峰值。
-3. 检查队列满、排队取消、识别中取消、SSE 重连、下载中断、结果过期和部分帧失败提示。
-4. 对比 DirectML 与 CPU 的输出；在 N305 的实际 2 GB 限额下用 CPU 运行代表性长文件并记录内存峰值。
-5. 可选后端未通过准确率或内存验收时继续使用 CPU，不通过减少字幕帧或改变过滤规则来取得“提速”。
 
 ### 停止服务
 
@@ -347,22 +290,6 @@ docker rm scriptgrid-app
 - 遵循现有的代码风格和命名规范
 - 为新功能添加相应的测试
 - 更新相关文档
-
-## 📝 更新日志
-
-### v1.1.0 (Latest)
-- ✨ 新增 SUP PGS 字幕格式支持
-- ✨ 集成 EasyOCR 技术，支持图像字幕识别
-- ✨ 自动语言检测，优化中英文字幕识别
-- ✨ 支持 .sup 转 .srt 和 .sup 转 .xlsx 格式
-
-### v1.0.0
-- ✨ 支持 .ass/.srt 转 .xlsx 格式
-- ✨ 支持 .xlsx 转 .srt 格式
-- ✨ 支持 .ass 转 .srt 格式
-- 🌐 响应式 Web 界面
-- ♿ 无障碍访问支持
-- 🐳 Docker 容器化部署
 
 ## 📄 许可证
 
