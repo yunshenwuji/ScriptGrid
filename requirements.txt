@@ -3,7 +3,7 @@
 fastapi==0.161.1
 uvicorn[standard]==0.54.0
 openpyxl==3.1.5
-python-multipart==0.0.32
+python-multipart==0.0.34
 
 # PP-OCRv6：官方 SDK + 官方 ONNX 模型，不安装 PaddlePaddle 或 PyTorch。
 paddleocr==3.8.0
