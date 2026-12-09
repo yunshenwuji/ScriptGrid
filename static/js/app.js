@@ -73,6 +73,9 @@ function initializeApp() {
  * 绑定事件监听器
  */
 function bindEventListeners() {
+    const cancelButton = document.getElementById('cancelConversionBtn');
+    if (cancelButton) cancelButton.addEventListener('click', cancelCurrentConversion);
+
     // 文件选择事件监听器
     fileInput.addEventListener('change', function () {
         const file = this.files[0];
@@ -109,6 +112,7 @@ function bindEventListeners() {
             }
         } else {
             // 如果没有选择文件，重置状态
+            fileExtension = '';
             conversionTypeSelect.innerHTML = `<option value="" selected>${languageManager.getText('selectFile')}</option>`;
             conversionTypeSelect.disabled = true;
             convertButton.disabled = true;
@@ -168,6 +172,7 @@ function bindEventListeners() {
         fileInput.disabled = true;
         conversionTypeSelect.disabled = true;
         convertButton.disabled = true;
+        if (targetLanguageSelect) targetLanguageSelect.disabled = true;
 
         // 检查是否为SUP转换
         if (isSupConversion) {
@@ -175,6 +180,7 @@ function bindEventListeners() {
             taskStateManager.updatePhase('file_upload');
         }
 
+        let monitoringStarted = false;
         try {
             // 发送POST请求到后端API
             const response = await fetch('/api/convert', {
@@ -194,8 +200,9 @@ function bindEventListeners() {
                     
                     if (taskId) {
                         console.log('开始监听任务进度:', taskId);
-                        taskStateManager.updatePhase('ocr_processing');
+                        taskStateManager.updatePhase('queued');
                         startProgressMonitoring(taskId);
+                        monitoringStarted = true;
                     } else {
                         throw new Error('未获取到任务ID');
                     }
@@ -236,9 +243,11 @@ function bindEventListeners() {
                     taskStateManager.endTask();
                 }
             } else {
-                const errorText = await response.text();
-                console.error('转换失败:', response.status, errorText);
-                showMessage(`${languageManager.getText('conversionFailed')}: ${errorText || '服务器错误'}`, 'danger');
+                const error = await response.json().catch(() => ({}));
+                const errorText = response.status === 429 ? languageManager.getText('queueFull')
+                    : response.status === 503 ? languageManager.getText('serviceUnavailable')
+                    : error.detail || languageManager.getText('conversionFailed');
+                showMessage(errorText, response.status === 429 ? 'warning' : 'danger');
                 taskStateManager.endTask();
             }
         } catch (error) {
@@ -246,14 +255,8 @@ function bindEventListeners() {
             showMessage(`${languageManager.getText('conversionFailed')}: ${error.message}`, 'danger');
             taskStateManager.endTask();
         } finally {
-            // 只有非-SUP转换才立即恢复控件
-            if (!isSupConversion) {
-                showLoading(false);
-                showSupProgress(false);
-                fileInput.disabled = false;
-                conversionTypeSelect.disabled = false;
-                convertButton.disabled = false;
-            }
+            // 队列满、上传失败或监听初始化失败时也要恢复 SUP 表单。
+            if (!monitoringStarted) restoreConverterControls();
         }
     });
 }
@@ -275,18 +278,10 @@ async function loadSupportedLanguages() {
         }
     } catch (error) {
         console.error('加载语言列表失败:', error);
-        // 使用默认语言列表
+        // 网络失败时仅保留自动模式，不在前端复制可能过时的语言清单。
         supportedLanguages = {
-            'zh-CN': {
-                'auto': '自动检测',
-                'ch_sim': '简体中文',
-                'en': '英语'
-            },
-            'en': {
-                'auto': 'Auto Detect',
-                'ch_sim': 'Simplified Chinese',
-                'en': 'English'
-            }
+            'zh-CN': { 'auto': languages['zh-CN'].autoDetect },
+            'en': { 'auto': languages['en'].autoDetect }
         };
         updateLanguageOptions();
     }
@@ -324,6 +319,10 @@ function updateConversionHint() {
     if (!hintEl || !conversionTypeSelect || !languageManager) return;
 
     const value = conversionTypeSelect.value;
+    if (languageSelectionContainer) {
+        const needsOcr = fileExtension === '.sup' && value !== 'auto_narration_timing';
+        languageSelectionContainer.style.display = needsOcr ? 'block' : 'none';
+    }
     if (!value) {
         hintEl.style.display = 'none';
         hintEl.textContent = '';

@@ -2,14 +2,9 @@ import logging
 import numpy as np
 from PIL import Image
 
-# 配置日志记录器
+from ocr.runtime import check_cancelled
+
 logger = logging.getLogger(__name__)
-logger.setLevel(logging.INFO)
-if not logger.handlers:
-    handler = logging.StreamHandler()
-    formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s')
-    handler.setFormatter(formatter)
-    logger.addHandler(handler)
 
 def read_rle_bytes(ods_bytes):
 
@@ -67,9 +62,58 @@ def ycbcr2rgb(ar):
     np.putmask(rgb, rgb < 0, 0)
     return np.uint8(rgb)
 
+def _decode_rle_plane(ods):
+    """直接填充索引图；短行仍按旧实现从左侧补入调色板索引 255。"""
+    if ods.width <= 0 or ods.height <= 0:
+        raise ValueError('ODS 图像尺寸不合法')
+    data = ods.img_data
+    # 每个已结束的行至少占两个 RLE 字节，避免仅凭畸形高度分配巨大数组。
+    allocated_height = min(ods.height, len(data) // 2)
+    if allocated_height == 0:
+        raise ValueError('RLE 数据中没有完整像素行')
+    pixels = np.full((allocated_height, ods.width), 255, dtype=np.uint8)
+    offset = row = column = 0
+    while offset < len(data):
+        color = data[offset]
+        offset += 1
+        length = 1
+        if color == 0:
+            if offset >= len(data):
+                raise ValueError('RLE 控制字节被截断')
+            control = data[offset]
+            offset += 1
+            if control == 0:
+                check_cancelled()
+                if row >= allocated_height:
+                    raise ValueError('RLE 行数超过图像高度')
+                if column and column < ods.width:
+                    pixels[row, ods.width - column:] = pixels[row, :column].copy()
+                    pixels[row, :ods.width - column] = 255
+                row += 1
+                column = 0
+                continue
+            length = control & 0x3f
+            if control & 0x40:
+                if offset >= len(data):
+                    raise ValueError('RLE 长度字节被截断')
+                length = (length << 8) + data[offset]
+                offset += 1
+            if control & 0x80:
+                if offset >= len(data):
+                    raise ValueError('RLE 颜色字节被截断')
+                color = data[offset]
+                offset += 1
+        if row >= allocated_height or column + length > ods.width:
+            raise ValueError('RLE 像素超出图像边界')
+        pixels[row, column:column + length] = color
+        column += length
+    if column:
+        logger.warning('RLE 存在未结束的像素行，按原规则忽略该行')
+    return pixels[:row]
+
+
 def px_rgb_a(ods, pds, swap):
-    px = read_rle_bytes(ods.img_data)
-    px = np.array([[255]*(ods.width - len(l)) + l for l in px], dtype=np.uint8)
+    px = _decode_rle_plane(ods)
     
     # Extract the YCbCrA palette data, swapping channels if requested.
     if swap:
@@ -80,8 +124,8 @@ def px_rgb_a(ods, pds, swap):
     rgb = ycbcr2rgb(ycbcr)
     
     # Separate the Alpha channel from the YCbCr palette data
-    a = [entry.Alpha for entry in pds.palette]
-    a = np.array([[a[x] for x in l] for l in px], dtype=np.uint8)
+    alpha_palette = np.asarray([entry.Alpha for entry in pds.palette], dtype=np.uint8)
+    a = alpha_palette[px]
 
     return px, rgb, a
 
@@ -89,6 +133,7 @@ def make_image(ods, pds, swap=False):
     px, rgb, a = px_rgb_a(ods, pds, swap)
     alpha = Image.fromarray(a, mode='L')
     img = Image.fromarray(px, mode='P')
-    img.putpalette(rgb)
+    # Pillow 13 要求一维调色板数据；显式字节化保持原 RGB 索引与像素不变。
+    img.putpalette(rgb.tobytes())
     img.putalpha(alpha)
     return img

@@ -5,5 +5,15 @@ uvicorn[standard]==0.54.0
 openpyxl==3.1.5
 python-multipart==0.0.32
 
-# SUP PGS 字幕转换相关依赖（使用 TorchfreeOCR 替代 PyTorch）
-torchfree_ocr==1.1.0
+# PP-OCRv6：官方 SDK + 官方 ONNX 模型，不安装 PaddlePaddle 或 PyTorch。
+paddleocr==3.8.0
+paddlex==3.8.0
+# 每个平台只安装一个提供 onnxruntime 模块的发行包，避免文件互相覆盖。
+# Windows 的 DirectML 发行包同时提供 CPUExecutionProvider。
+onnxruntime-directml==1.24.4; sys_platform == 'win32'
+onnxruntime==1.32.0; sys_platform != 'win32'
+# PaddleX 3.8 限制 numpy<2.4，不能直接升级到最新2.5系列。
+numpy==2.3.5
+Pillow==13.0.0
+# DirectML 的依赖随 Windows 平台锁一并管理。
+sympy==1.14.0; sys_platform == 'win32'

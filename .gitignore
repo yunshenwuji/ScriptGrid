@@ -221,3 +221,6 @@ models/*
 # python虚拟环境
 ScriptGrid/
 
+# 本地验收生成的结果、基线副本和截图
+/test/.verification/
+

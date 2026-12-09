@@ -33,8 +33,12 @@ Thumbs.db
 # IDE配置文件
 .qoder/
 
-# python 虚拟环境
+# 旧版 Python 虚拟环境（正式环境 .venv 已在上方排除）
 ScriptGrid/
 
 # 自动化测试脚本目录
 test/
+.playwright-cli/
+
+# 模型由构建阶段按固定清单准备，不打包旧引擎模型或宿主多档位副本
+models/

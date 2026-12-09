@@ -28,8 +28,8 @@ const languages = {
         
         // 语言选择
         languageLabel: '字幕语言',
-        autoDetect: '自动检测',
-        languageHelp: '如果自动检测不准确，可手动选择字幕语言。',
+        autoDetect: '自动多语识别',
+        languageHelp: 'PP-OCRv6 使用同一模型识别50语种，无需指定语言；此列表用于查看支持范围，选择不会限制其他受支持文字。',
         languageAriaLabel: '选择字幕语言',
         
         // 状态消息
@@ -37,6 +37,18 @@ const languages = {
         processingMessage: '处理中，请稍候...',
         conversionComplete: '转换完成，文件已开始下载。',
         conversionFailed: '转换失败',
+        cancelTask: '取消任务',
+        taskCancelled: '任务已取消，临时文件已安排清理。',
+        cancelFailed: '取消请求失败',
+        queuePosition: '正在排队，当前位置：{position}',
+        queueFull: '转换队列已满，请稍后重试。',
+        serviceUnavailable: '服务暂不可用，请稍后重试。',
+        taskExpired: '任务不存在、已下载或已过期。',
+        downloadFailed: '下载失败',
+        progressDisconnected: '进度连接已断开，后台任务可能仍在运行。',
+        progressReconnecting: '进度连接中断，正在重连；后台任务继续运行，也可以取消。',
+        partialOcrWarning: '文件已开始下载，但有 {count} 个字幕帧处理失败，请检查输出完整性。',
+        subtitleCountValue: '{count} 条',
         unsupportedFile: '不支持的文件类型。',
         selectFileWarning: '请选择一个文件。',
         selectTypeWarning: '请选择转换类型。',
@@ -68,8 +80,13 @@ const languages = {
         
         // SUP 转换阶段
         phases: {
+            queued: '正在排队...',
+            cancelling: '正在取消，请等待当前推理结束...',
+            cancelled: '任务已取消',
+            writing: '正在写入结果...',
+            download: '正在下载结果...',
+            error: '任务失败',
             file_parsing: '正在解析SUP文件...',
-            language_detection: '正在检测字幕语言...',
             ocr_init: '正在初始化OCR引擎...',
             ocr_processing: '正在识别字幕内容...',
             timeline_parsing: '正在解析字幕时间轴...',
@@ -81,7 +98,7 @@ const languages = {
         subtitleCountLabel: '已识别字幕',
         
         // 页面关闭确认消息
-        pageCloseConfirm: '正在进行文件转换，离开页面将中断任务。确定要离开吗？',
+        pageCloseConfirm: '正在进行文件转换。离开页面只会断开进度连接，SUP 后台任务不会自动取消；如需停止，请先点击取消任务。确定要离开吗？',
 
         // 更新日志
         changelogTitle: '更新日志',
@@ -106,8 +123,8 @@ const languages = {
         hint_ass_to_srt: '将 .ass 字幕转换为通用的 .srt 格式。',
         hint_subtitle_to_excel: '导出为含「序号 / 开始时间 / 结束时间 / 字幕内容」四列的 Excel 表格，便于校对编辑。',
         hint_xlsx_to_srt: '将表格转换回 .srt 字幕；首行表头需为「序号 / 开始时间 / 结束时间 / 字幕内容」。',
-        hint_sup_to_srt: '通过 OCR 识别 SUP 图像字幕并生成 .srt；可在下方指定字幕语言。',
-        hint_sup_to_excel: '通过 OCR 识别 SUP 图像字幕并导出为 Excel 表格；可在下方指定字幕语言。',
+        hint_sup_to_srt: '通过 PP-OCRv6 统一多语识别 SUP 图像字幕并生成 .srt。',
+        hint_sup_to_excel: '通过 PP-OCRv6 统一多语识别 SUP 图像字幕并导出为 Excel 表格。',
         hint_auto_narration_timing: '在对白空隙自动生成带占位文本的口述稿条目（间隔 500ms，最短 1s，超 30s 等分）。'
     },
 
@@ -134,8 +151,8 @@ const languages = {
         
         // 语言选择
         languageLabel: 'Subtitle Language',
-        autoDetect: 'Auto Detect',
-        languageHelp: 'If auto detection is inaccurate, you can manually select the subtitle language.',
+        autoDetect: 'Automatic Multilingual OCR',
+        languageHelp: 'PP-OCRv6 uses one model for 50 languages. No language selection is needed; this list shows supported languages and does not restrict other supported text.',
         languageAriaLabel: 'Select Subtitle Language',
         
         // 状态消息
@@ -143,6 +160,18 @@ const languages = {
         processingMessage: 'Processing, please wait...',
         conversionComplete: 'Conversion completed, file download started.',
         conversionFailed: 'Conversion failed',
+        cancelTask: 'Cancel Task',
+        taskCancelled: 'Task cancelled. Temporary file cleanup has been scheduled.',
+        cancelFailed: 'Cancellation request failed',
+        queuePosition: 'Waiting in queue. Position: {position}',
+        queueFull: 'The conversion queue is full. Please try again later.',
+        serviceUnavailable: 'The service is temporarily unavailable. Please try again later.',
+        taskExpired: 'The task does not exist, has been downloaded, or has expired.',
+        downloadFailed: 'Download failed',
+        progressDisconnected: 'The progress connection has closed. The background task may still be running.',
+        progressReconnecting: 'Reconnecting to progress updates. The task is still running and can be cancelled.',
+        partialOcrWarning: 'Download started, but {count} subtitle frames failed. Please check the output for missing text.',
+        subtitleCountValue: '{count} items',
         unsupportedFile: 'Unsupported file type.',
         selectFileWarning: 'Please select a file.',
         selectTypeWarning: 'Please select conversion type.',
@@ -174,8 +203,13 @@ const languages = {
         
         // SUP 转换阶段
         phases: {
+            queued: 'Waiting in queue...',
+            cancelling: 'Cancelling after the current inference finishes...',
+            cancelled: 'Task cancelled',
+            writing: 'Writing output...',
+            download: 'Downloading output...',
+            error: 'Task failed',
             file_parsing: 'Parsing SUP file...',
-            language_detection: 'Detecting subtitle language...',
             ocr_init: 'Initializing OCR engine...',
             ocr_processing: 'Recognizing subtitle content...',
             timeline_parsing: 'Parsing subtitle timeline...',
@@ -187,7 +221,7 @@ const languages = {
         subtitleCountLabel: 'Recognized Subtitles',
         
         // 页面关闭确认消息
-        pageCloseConfirm: 'File conversion is in progress. Leaving the page will interrupt the task. Are you sure you want to leave?',
+        pageCloseConfirm: 'Conversion is in progress. Leaving disconnects progress updates but does not cancel the SUP background task. To stop it, click Cancel Task first. Leave this page?',
 
         // 更新日志
         changelogTitle: 'Changelog',
@@ -212,8 +246,8 @@ const languages = {
         hint_ass_to_srt: 'Convert .ass subtitles into the universal .srt format.',
         hint_subtitle_to_excel: 'Export to an Excel sheet with four columns (Index / Start Time / End Time / Text) for easy proofreading.',
         hint_xlsx_to_srt: 'Convert the spreadsheet back into .srt; the header row must be Index / Start Time / End Time / Text.',
-        hint_sup_to_srt: 'Recognize the SUP image subtitles via OCR and generate .srt; you can set the subtitle language below.',
-        hint_sup_to_excel: 'Recognize the SUP image subtitles via OCR and export to Excel; you can set the subtitle language below.',
+        hint_sup_to_srt: 'Recognize SUP image subtitles with unified multilingual PP-OCRv6 and generate .srt.',
+        hint_sup_to_excel: 'Recognize SUP image subtitles with unified multilingual PP-OCRv6 and export to Excel.',
         hint_auto_narration_timing: 'Auto-create placeholder narration entries in the gaps between dialogue (500ms gap, min 1s, split above 30s).'
     }
 };
@@ -294,9 +328,12 @@ class LanguageManager {
             usageGuideViewer.onLanguageChange();
         }
 
-        // 刷新转换类型动态提示
+        // 刷新转换类型动态提示与尚未收到下一条 SSE 的任务状态。
         if (typeof updateConversionHint === 'function') {
             updateConversionHint();
+        }
+        if (typeof refreshSupProgressLanguage === 'function') {
+            refreshSupProgressLanguage(this);
         }
     }
     

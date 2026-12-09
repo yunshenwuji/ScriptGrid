@@ -2,7 +2,7 @@
 
 English | [中文](../README.md)
 
-![Python Version](https://img.shields.io/badge/Python-3.13+-blue.svg)
+![Python Version](https://img.shields.io/badge/Python-3.13-blue.svg)
 ![Framework](https://img.shields.io/badge/Framework-FastAPI-green.svg)
 ![Deployment](https://img.shields.io/badge/Deploy-Docker-blue.svg)
 ![License](https://img.shields.io/badge/License-MIT-brightgreen.svg)
@@ -42,8 +42,8 @@ In audio description creation team collaboration, there is often a need to conve
 - Automatically recognize file types and dynamically display available conversion options
 - Precisely extract key information such as **sequence number, start time, end time, subtitle content** from subtitle files
 - Support for stripping effect tags from `.ass` files, preserving clean text content
-- **SUP Image Recognition**: Automatically recognize image subtitles in SUP format using TorchfreeEasyOCR + ONNX Runtime technology
-- **Intelligent Language Detection**: Automatically detect subtitle language (Chinese/English/Mixed) to optimize OCR recognition
+- **SUP Image Recognition**: Official PaddleOCR SDK + PP-OCRv6 ONNX models, without PaddlePaddle or PyTorch at runtime.
+- **Unified Multilingual OCR**: The default medium model declares 50-language coverage. Language selection neither switches models nor restricts the character set. Vietnamese diacritics failed a synthetic regression sample; full multilingual quality acceptance is still pending.
 
 ### 🌐 Modern Web Experience
 
@@ -96,11 +96,11 @@ This project adopts a modern web architecture with front-end and back-end separa
 ### Technology Stack
 
 **Backend**
-- **Language**: Python 3.13+
+- **Language**: Python 3.13; migration to 3.15 is deferred until the complete ORT/SDK dependency chain is compatible
 - **Framework**: [FastAPI](https://fastapi.tiangolo.com/) - High-performance asynchronous web framework
 - **Server**: [Uvicorn](https://www.uvicorn.org/) - ASGI server
 - **Core Library**: [openpyxl](https://openpyxl.readthedocs.io/) - Excel file processing
-- **OCR Recognition**: [TorchfreeEasyOCR](https://github.com/SeldonHZ/TorchfreeEasyOCR) + ONNX Runtime - High-performance image text recognition
+- **OCR Recognition**: [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) 3.8 + PaddleX + ONNX Runtime with pinned official PP-OCRv6 models
 
 **Frontend**
 - **Foundation**: HTML5, CSS3, JavaScript (ES6+)
@@ -133,8 +133,8 @@ ScriptGrid/
 
 ### Environment Requirements
 
-- Python 3.13 or higher
-- pip (Python package manager)
+- Python 3.13.18, pinned in `.python-version`; deployment targets are Windows x64 and Linux x64, not Python 3.15 yet
+- uv for Python, virtual environments and platform dependency locks
 - Docker (optional, for containerized deployment)
 
 ### Method 1: Direct Python Execution (Development Environment)
@@ -145,21 +145,20 @@ ScriptGrid/
    cd scriptgrid
    ```
 
-2. **Create Virtual Environment** (Recommended)
-   ```bash
-   python -m venv venv
-   
-   # Windows
-   .\venv\Scripts\activate
-   
-   # macOS/Linux
-   source venv/bin/activate
+2. **Create the regular project environment**; do not copy an old virtual environment
+   ```powershell
+   uv venv --python 3.13.18 --managed-python .venv
+   .\.venv\Scripts\Activate.ps1
    ```
+   On Linux, activate with `source .venv/bin/activate`. uv downloads a standalone Python when needed, leaving system Python unchanged; pip is not required inside the environment.
 
-3. **Install Dependencies**
+3. **Install locked dependencies and prepare offline models**
    ```bash
-   pip install -r requirements.txt
+   uv pip install --python .venv --require-hashes -r requirements-windows-py313.lock
+   uv pip check --python .venv
+   python tools/prepare_ocr_models.py --tier medium
    ```
+   Linux uses `requirements-linux-py313.lock`. Windows installs only `onnxruntime-directml` (both CPU and GPU); Linux installs standard `onnxruntime`. Never mix distributions that provide the same module. Both platforms and the low-memory profile default to medium. Use `--verify-only` to validate existing models without downloads. An existing official model directory can be passed with `--source-dir`; pinned SHA-256 validation still applies. Models include Apache-2.0 attribution and license text.
 
 4. **Start Service**
    ```bash
@@ -184,6 +183,7 @@ ScriptGrid/
    ```bash
    docker build -t scriptgrid:latest .
    ```
+   The image always runs CPU inference (`SCRIPTGRID_OCR_BACKEND=cpu`) and installs no GPU drivers or inference plugins.
 
 3. **Run Docker Container**
    ```bash
@@ -203,6 +203,18 @@ ScriptGrid/
 5. **Access Application**
    
    Open your browser and visit `http://127.0.0.1:8000`
+
+### OCR deployment and verification
+
+- `requirements.txt` is the only manually maintained dependency declaration. Regenerate both platform locks using `python tools/lock_dependencies.py`, including after Dependabot updates; run `--check` to detect stale direct pins.
+- Default backend: CPU for both local runs and Docker. Both `SCRIPTGRID_OCR_PROFILE=desktop` and `low_memory` default to medium. The low-memory profile retains one worker and its existing thread/cache limits; it does not select a smaller model. Medium declares 50-language coverage.
+- Model files live in `models/ppocrv6`, with pinned revisions and hashes in `ocr/model_manifest.json`. Set `SCRIPTGRID_OCR_MODEL_DIR` to change the root. No runtime model downloads occur.
+- Docker remains on Python 3.13 and uses uv to install the Linux platform lock. It downloads and verifies the medium model pair by default, matching local deployment. Local model assets retain only medium weights. Runtime is offline; host models are excluded from the build context. The NAS 2 GB limit still requires acceptance with medium; low-memory settings are not a peak-memory guarantee.
+- Windows DirectML is included in the regular environment through the Windows lock. CPU remains the default; set `SCRIPTGRID_OCR_BACKEND=directml` and restart to use GPU. Both providers share the same installed runtime; there is no external runtime directory or import-path injection. Mixed ORT distributions are rejected before native import.
+- Linux uses the standard `onnxruntime` CPU provider only; no Intel GPU plugin or user-space driver is installed, and no GPU device mapping is required. GPU failure falls back to CPU without changing model tier; a native DLL import failure requires environment repair.
+- `GET /api/ocr/status` reports initialized sessions, requested/actual backends, fallback reasons and counters without loading models. A listed provider does not prove every operator executes on the GPU.
+- Use one Uvicorn worker. Existing queue, cancellation, SSE and download leases remain in place. Pure SUP timeline conversion never initializes OCR.
+- Run unit tests with `python -m unittest discover -s test -p "test_*.py"` and existing format goldens with `python test/verify_ocr_cpu.py formats`. This helper now only supports `formats` and `fixtures`, without loading OCR or historical source code. For real OCR, convert the same SUP three times through the page and inspect `/api/ocr/status` for session reuse and backend fallback. Compare recognition against independent ground truth, not byte equality with the previous engine's mistakes. Never overwrite goldens to hide differences.
 
 ### Stop Service
 

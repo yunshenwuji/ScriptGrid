@@ -13,7 +13,7 @@ $BaseUrl = 'http://127.0.0.1:8000'
 # 约定脚本位于 <项目根>\test\run_test.ps1
 $TestDir = $PSScriptRoot
 $ProjectDir = Split-Path -Parent $PSScriptRoot
-$PythonExe = Join-Path $ProjectDir 'ScriptGrid\Scripts\python.exe'
+$PythonExe = Join-Path $ProjectDir '.venv\Scripts\python.exe'
 $PwDir = Join-Path $TestDir '.playwright-cli'
 $TemplateDir = Join-Path $TestDir 'templates'
 
@@ -372,7 +372,7 @@ if (Check-Backend) {
     Write-Host '失败' -ForegroundColor Red
     Write-Host ''
     Write-Host '错误: 后端服务未运行，请先启动:' -ForegroundColor Red
-    Write-Host ('  cd ' + $ProjectDir + ' ; .\ScriptGrid\Scripts\python.exe -m uvicorn app:app --host 0.0.0.0 --port 8000') -ForegroundColor Yellow
+    Write-Host ('  cd ' + $ProjectDir + ' ; .\.venv\Scripts\python.exe -m uvicorn app:app --host 0.0.0.0 --port 8000') -ForegroundColor Yellow
     exit 1
 }
 

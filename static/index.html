@@ -49,9 +49,9 @@
                     <div class="mb-3" id="languageSelectionContainer" style="display: none;">
                         <label for="targetLanguage" class="form-label" data-i18n="languageLabel">字幕语言</label>
                         <select class="form-select" id="targetLanguage" aria-label="选择字幕语言" data-i18n-aria="languageAriaLabel">
-                            <option value="auto" selected data-i18n="autoDetect">自动检测</option>
+                            <option value="auto" selected data-i18n="autoDetect">自动多语识别</option>
                         </select>
-                        <div class="form-text" data-i18n="languageHelp">如果自动检测不准确，可手动选择字幕语言。</div>
+                        <div class="form-text" data-i18n="languageHelp">PP-OCRv6 使用同一模型识别50语种，无需指定语言；此列表用于查看支持范围，选择不会限制其他受支持文字。</div>
                     </div>
 
                     <div class="d-grid gap-2">
@@ -94,6 +94,7 @@
                                 </div>
                                 <div class="mt-2">
                                     <p id="progressMessage" class="small text-muted mb-0 text-center">处理中...</p>
+                                    <button type="button" id="cancelConversionBtn" class="btn btn-outline-secondary btn-sm mt-2" hidden data-i18n="cancelTask">取消任务</button>
                                 </div>
                             </div>
                         </div>
