@@ -113,20 +113,25 @@
 
 ```
 ScriptGrid/
-├── app.py                 # FastAPI 主程序入口
-├── constants.py           # 全局常量定义
-├── exceptions.py          # 统一异常处理
-├── parsers.py            # 字幕文件解析器
-├── writers.py            # 文件写入器
-├── subtitle_converter.py # 核心转换逻辑
-├── pgsreader.py          # SUP PGS 文件解析器
-├── imagemaker.py         # 图像处理模块
-├── static/               # 静态资源
-│   └── index.html        # 前端页面
-├── templates/            # 模板文件
-├── Dockerfile            # Docker 构建文件
-├── requirements.txt      # Python 依赖
-└── README.md            # 项目文档
+├── app.py                     # FastAPI 主程序入口
+├── conversion_tasks.py        # 任务队列、取消与临时文件生命周期
+├── subtitle_converter.py      # 核心转换逻辑
+├── constants.py               # 全局常量定义
+├── exceptions.py              # 统一异常处理
+├── writers.py                 # 文件写入器
+├── pgsreader.py               # SUP PGS 文件解析器
+├── imagemaker.py              # 图像处理模块
+├── parsers/                   # 字幕解析器（ass / srt / sup / xlsx）
+├── ocr/                       # PP-OCRv6 推理运行时与模型清单
+├── tools/                     # 模型准备与依赖锁定脚本
+├── static/                    # 前端静态资源
+├── models/                    # 离线 PP-OCRv6 模型
+├── test/                      # 自动化测试与格式黄金样本
+├── docs/                      # 英文文档与 PRD
+├── Dockerfile                 # Docker 构建文件
+├── requirements.txt           # Python 依赖声明
+├── requirements-*-py313.lock  # Windows / Linux 平台哈希锁
+└── README.md                  # 项目文档
 ```
 
 ## 🏡 本地部署与开发
@@ -141,8 +146,8 @@ ScriptGrid/
 
 1. **克隆仓库**
    ```bash
-   git clone https://github.com/yunshenwuji/scriptgrid.git
-   cd scriptgrid
+   git clone https://github.com/yunshenwuji/ScriptGrid.git
+   cd ScriptGrid
    ```
 
 2. **创建正式虚拟环境**
@@ -177,8 +182,8 @@ ScriptGrid/
 
 1. **克隆仓库**
    ```bash
-   git clone https://github.com/yunshenwuji/scriptgrid.git
-   cd scriptgrid
+   git clone https://github.com/yunshenwuji/ScriptGrid.git
+   cd ScriptGrid
    ```
 
 2. **构建 Docker 镜像**
@@ -273,7 +278,7 @@ docker rm scriptgrid-app
 ### 报告问题
 
 如果您在使用过程中遇到问题，请：
-1. 在 [GitHub Issues](https://github.com/yunshenwuji/scriptgrid/issues) 中搜索是否已有相关问题
+1. 在 [GitHub Issues](https://github.com/yunshenwuji/ScriptGrid/issues) 中搜索是否已有相关问题
 2. 如果没有，请创建新的 Issue，详细描述问题和复现步骤
 
 ### 提交代码
@@ -297,8 +302,8 @@ docker rm scriptgrid-app
 
 ## 💬 联系我们
 
-- 项目主页: [https://github.com/yunshenwuji/scriptgrid](https://github.com/yunshenwuji/scriptgrid)
-- 问题反馈: [GitHub Issues](https://github.com/yunshenwuji/scriptgrid/issues)
+- 项目主页: [https://github.com/yunshenwuji/ScriptGrid](https://github.com/yunshenwuji/ScriptGrid)
+- 问题反馈: [GitHub Issues](https://github.com/yunshenwuji/ScriptGrid/issues)
 - 在线体验: [https://sg.kadaiad.fun:4680/](https://sg.kadaiad.fun:4680/)
 
 ## 💰 支持项目

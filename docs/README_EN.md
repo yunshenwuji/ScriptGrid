@@ -113,20 +113,25 @@ This project adopts a modern web architecture with front-end and back-end separa
 
 ```
 ScriptGrid/
-├── app.py                 # FastAPI main program entry
-├── constants.py           # Global constants definition
-├── exceptions.py          # Unified exception handling
-├── parsers.py            # Subtitle file parsers
-├── writers.py            # File writers
-├── subtitle_converter.py # Core conversion logic
-├── pgsreader.py          # SUP PGS file parser
-├── imagemaker.py         # Image processing module
-├── static/               # Static resources
-│   └── index.html        # Frontend page
-├── templates/            # Template files
-├── Dockerfile            # Docker build file
-├── requirements.txt      # Python dependencies
-└── README.md            # Project documentation
+├── app.py                     # FastAPI main program entry
+├── conversion_tasks.py        # Task queue, cancellation and temp file lifecycle
+├── subtitle_converter.py      # Core conversion logic
+├── constants.py               # Global constants definition
+├── exceptions.py              # Unified exception handling
+├── writers.py                 # File writers
+├── pgsreader.py               # SUP PGS file parser
+├── imagemaker.py              # Image processing module
+├── parsers/                   # Subtitle parsers (ass / srt / sup / xlsx)
+├── ocr/                       # PP-OCRv6 inference runtime and model manifest
+├── tools/                     # Model preparation and dependency lock scripts
+├── static/                    # Frontend static resources
+├── models/                    # Offline PP-OCRv6 models
+├── test/                      # Automated tests and format goldens
+├── docs/                      # English documentation and PRD
+├── Dockerfile                 # Docker build file
+├── requirements.txt           # Python dependency declarations
+├── requirements-*-py313.lock  # Windows / Linux platform hash locks
+└── README.md                  # Project documentation
 ```
 
 ## 🏡 Local Deployment & Development
@@ -141,8 +146,8 @@ ScriptGrid/
 
 1. **Clone Repository**
    ```bash
-   git clone https://github.com/yunshenwuji/scriptgrid.git
-   cd scriptgrid
+   git clone https://github.com/yunshenwuji/ScriptGrid.git
+   cd ScriptGrid
    ```
 
 2. **Create the regular project environment**
@@ -175,8 +180,8 @@ ScriptGrid/
 
 1. **Clone Repository**
    ```bash
-   git clone https://github.com/yunshenwuji/scriptgrid.git
-   cd scriptgrid
+   git clone https://github.com/yunshenwuji/ScriptGrid.git
+   cd ScriptGrid
    ```
 
 2. **Build Docker Image**
@@ -236,7 +241,7 @@ We welcome community contributions! If you have good ideas or discover issues, p
 ### Report Issues
 
 If you encounter problems during use, please:
-1. Search in [GitHub Issues](https://github.com/yunshenwuji/scriptgrid/issues) to see if there are related issues
+1. Search in [GitHub Issues](https://github.com/yunshenwuji/ScriptGrid/issues) to see if there are related issues
 2. If not, please create a new Issue with detailed description of the problem and reproduction steps
 
 ### Submit Code
@@ -260,8 +265,8 @@ This project is licensed under the MIT License. See the [LICENSE](LICENSE) file 
 
 ## 💬 Contact Us
 
-- Project Homepage: [https://github.com/yunshenwuji/scriptgrid](https://github.com/yunshenwuji/scriptgrid)
-- Issue Feedback: [GitHub Issues](https://github.com/yunshenwuji/scriptgrid/issues)
+- Project Homepage: [https://github.com/yunshenwuji/ScriptGrid](https://github.com/yunshenwuji/ScriptGrid)
+- Issue Feedback: [GitHub Issues](https://github.com/yunshenwuji/ScriptGrid/issues)
 - Live Demo: [https://sg.kadaiad.fun:4680/](https://sg.kadaiad.fun:4680/)
 
 ## 💰 Support the Project
