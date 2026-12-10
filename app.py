@@ -22,9 +22,12 @@ from starlette.concurrency import run_in_threadpool
 import constants
 import exceptions
 import subtitle_converter
+from checkers import run_narration_check
+from checkers.service import parse_subtitle_file
 from conversion_tasks import TaskManager, TERMINAL_STATUSES
 from ocr.runtime import get_runtime_status, get_settings
 from ocr.language_detector import validate_language_codes
+from writers import write_check_report
 
 logging.basicConfig(level=os.environ.get('SCRIPTGRID_OCR_LOG_LEVEL', constants.OCR_DEFAULT_LOG_LEVEL).upper())
 logger = logging.getLogger(__name__)
@@ -250,6 +253,110 @@ async def convert_subtitle_file(
         with anyio.CancelScope(shield=True):
             try:
                 await file.close()
+            finally:
+                if not owned:
+                    await run_in_threadpool(_remove_temp_dir, directory)
+
+
+async def _save_check_upload(upload, directory):
+    """校验扩展名并把检查用的上传文件保存到临时目录。"""
+    extension = Path(upload.filename or 'subtitle').suffix.lower()
+    if extension not in constants.CHECK_ALLOWED_EXTENSIONS:
+        allowed = ', '.join(constants.CHECK_ALLOWED_EXTENSIONS)
+        raise HTTPException(status_code=400, detail=f'口述稿检查仅支持 {allowed} 文件。')
+    path = directory / f'{uuid.uuid4()}{extension}'
+    await run_in_threadpool(_save_upload, upload.file, path)
+    return path
+
+
+def _load_check_inputs(narration_path, dialogue_path):
+    """解析口述稿与可选的对白字幕，任一文件解析不出数据时报错。"""
+    narration_data = parse_subtitle_file(narration_path)
+    if not narration_data:
+        raise exceptions.SubtitleConverterError(constants.MSG_WARNING_NO_DATA_PARSED)
+    dialogue_data = None
+    if dialogue_path is not None:
+        dialogue_data = parse_subtitle_file(dialogue_path)
+        if not dialogue_data:
+            raise exceptions.SubtitleConverterError(constants.MSG_WARNING_NO_DATA_PARSED)
+    return narration_data, dialogue_data
+
+
+async def _prepare_check_inputs(file, dialogue_file, directory):
+    """保存上传文件并解析，返回口述稿数据、对白数据与口述稿原始文件名。"""
+    narration_path = await _save_check_upload(file, directory)
+    dialogue_path = None
+    if dialogue_file is not None and dialogue_file.filename:
+        dialogue_path = await _save_check_upload(dialogue_file, directory)
+    narration_data, dialogue_data = await run_in_threadpool(_load_check_inputs, narration_path, dialogue_path)
+    return narration_data, dialogue_data, Path(file.filename or 'narration').stem
+
+
+async def _close_check_uploads(file, dialogue_file):
+    """关闭检查请求的上传文件句柄。"""
+    await file.close()
+    if dialogue_file is not None:
+        await dialogue_file.close()
+
+
+@app.post('/api/check')
+async def check_narration_script(
+    file: UploadFile = File(...), dialogue_file: UploadFile | None = File(default=None),
+    lang: str = Form(default='zh-CN'),
+):
+    """检查口述稿并返回结构化报告，供前端页面直接展示。"""
+    directory = Path(tempfile.mkdtemp(prefix='scriptgrid-check-'))
+    try:
+        narration_data, dialogue_data, _ = await _prepare_check_inputs(file, dialogue_file, directory)
+        report = await run_in_threadpool(run_narration_check, narration_data, dialogue_data, lang)
+        return report.to_dict()
+    except HTTPException:
+        raise
+    except exceptions.SubtitleConverterError as exc:
+        raise HTTPException(status_code=400, detail=f'检查失败：{exc}') from exc
+    except Exception as exc:
+        logger.exception('口述稿检查请求失败')
+        raise HTTPException(status_code=500, detail=f'处理文件时发生错误：{exc}') from exc
+    finally:
+        with anyio.CancelScope(shield=True):
+            try:
+                await _close_check_uploads(file, dialogue_file)
+            finally:
+                await run_in_threadpool(_remove_temp_dir, directory)
+
+
+@app.post('/api/check/export')
+async def export_check_report(
+    file: UploadFile = File(...), dialogue_file: UploadFile | None = File(default=None),
+    lang: str = Form(default='zh-CN'),
+):
+    """重新执行口述稿检查并把报告写成 .xlsx 文件供下载。"""
+    directory = Path(tempfile.mkdtemp(prefix='scriptgrid-check-'))
+    owned = False
+    try:
+        narration_data, dialogue_data, stem = await _prepare_check_inputs(file, dialogue_file, directory)
+        report = await run_in_threadpool(run_narration_check, narration_data, dialogue_data, lang)
+        output_path = directory / f'check_{stem}.xlsx'
+        await run_in_threadpool(write_check_report, report, str(output_path))
+        if not output_path.is_file():
+            raise RuntimeError('检查未生成报告文件')
+        response = CleanupFileResponse(
+            path=output_path, filename=output_path.name, media_type='application/octet-stream',
+            cleanup=lambda: _remove_temp_dir(directory), headers={'X-Task-ID': str(uuid.uuid4())},
+        )
+        owned = True
+        return response
+    except HTTPException:
+        raise
+    except exceptions.SubtitleConverterError as exc:
+        raise HTTPException(status_code=400, detail=f'检查失败：{exc}') from exc
+    except Exception as exc:
+        logger.exception('检查报告导出请求失败')
+        raise HTTPException(status_code=500, detail=f'处理文件时发生错误：{exc}') from exc
+    finally:
+        with anyio.CancelScope(shield=True):
+            try:
+                await _close_check_uploads(file, dialogue_file)
             finally:
                 if not owned:
                     await run_in_threadpool(_remove_temp_dir, directory)

@@ -9,12 +9,34 @@ let taskStateManager;
 let pageCloseHandler;
 let changelogViewer;
 let usageGuideViewer;
+let checkReportViewer;
 let supportedLanguages = {};
 
 // DOM元素
 let fileInput, conversionTypeSelect, convertButton, form, messageArea, loadingIndicator;
 let languageSelectionContainer, targetLanguageSelect;
+let dialogueFileInput, dialogueFileContainer;
+let conversionTypeContainer, fileLabelEl, fileHelpEl, tabButtons = [];
 let fileExtension = '';
+
+// 功能 tab：三个功能共用同一套表单，切换 tab 时重置
+const TAB_STORAGE_KEY = 'scriptgrid-tab';
+const TAB_BUTTON_IDS = { convert: 'tabConvert', timing: 'tabTiming', check: 'tabCheck' };
+const TAB_LABEL_KEYS = { convert: 'fileLabel', timing: 'fileLabelTiming', check: 'fileLabelCheck' };
+const TAB_HELP_KEYS = { convert: 'fileHelp', timing: 'fileHelpTiming', check: 'fileHelpCheck' };
+const TAB_ACCEPT = {
+    convert: '.ass,.srt,.xlsx,.sup',
+    timing: '.srt,.ass,.sup',
+    check: '.srt,.ass,.xlsx'
+};
+const TAB_ALLOWED_EXTENSIONS = {
+    convert: ['.ass', '.srt', '.xlsx', '.sup'],
+    timing: ['.srt', '.ass', '.sup'],
+    check: ['.srt', '.ass', '.xlsx']
+};
+// 打轴与检查 tab 只有一种功能，转换类型由 tab 固定
+const TAB_FIXED_CONVERSION = { timing: 'auto_narration_timing', check: 'narration_check' };
+let currentTab = 'convert';
 
 /**
  * 初始化应用
@@ -29,6 +51,12 @@ function initializeApp() {
     loadingIndicator = document.getElementById('loadingIndicator');
     languageSelectionContainer = document.getElementById('languageSelectionContainer');
     targetLanguageSelect = document.getElementById('targetLanguage');
+    dialogueFileInput = document.getElementById('dialogueFile');
+    dialogueFileContainer = document.getElementById('dialogueFileContainer');
+    conversionTypeContainer = document.getElementById('conversionTypeContainer');
+    fileLabelEl = document.getElementById('fileLabel');
+    fileHelpEl = document.getElementById('fileHelp');
+    tabButtons = Array.from(document.querySelectorAll('#featureTabs [role="tab"]'));
     
     // 初始化语言管理器
     languageManager = new LanguageManager();
@@ -62,8 +90,24 @@ function initializeApp() {
         }
     }
     
+    // 初始化口述稿检查报告查看器（优雅降级：模块加载失败不影响核心功能）
+    if (typeof CheckReportViewer !== 'undefined') {
+        try {
+            checkReportViewer = new CheckReportViewer(languageManager);
+            checkReportViewer.init();
+            checkReportViewer.onDownload = downloadCheckReport;
+            checkReportViewer.onRefreshRequest = refreshCheckReport;
+        } catch (e) {
+            console.warn('检查报告模块初始化失败，应用将继续运行:', e);
+            checkReportViewer = null;
+        }
+    }
+
     // 绑定事件监听器
     bindEventListeners();
+
+    // 初始化功能 tab 并恢复上次选择
+    initTabs();
     
     // 加载支持的语言列表
     loadSupportedLanguages();
@@ -79,48 +123,26 @@ function bindEventListeners() {
     // 文件选择事件监听器
     fileInput.addEventListener('change', function () {
         const file = this.files[0];
-        if (file) {
-            const fileName = file.name;
-            fileExtension = fileName.substring(fileName.lastIndexOf('.')).toLowerCase();
+        hideMessage();
 
-            // 重置并更新转换类型下拉框
-            conversionTypeSelect.innerHTML = `<option value="" selected>${languageManager.getText('selectFile')}</option>`;
-            conversionTypeSelect.disabled = false;
-
-            const options = getConversionOptions()[fileExtension];
-            if (options && options.length > 0) {
-                options.forEach(option => {
-                    const opt = document.createElement('option');
-                    opt.value = option.value;
-                    opt.textContent = option.getText();
-                    conversionTypeSelect.appendChild(opt);
-                });
-                convertButton.disabled = false;
-                hideMessage();
-                
-                // 检查是否为SUP文件
-                if (fileExtension === '.sup') {
-                    languageSelectionContainer.style.display = 'block';
-                } else {
-                    languageSelectionContainer.style.display = 'none';
-                }
-            } else {
-                conversionTypeSelect.disabled = true;
-                convertButton.disabled = true;
-                languageSelectionContainer.style.display = 'none';
-                showMessage(languageManager.getText('unsupportedFile'), 'warning');
-            }
-        } else {
-            // 如果没有选择文件，重置状态
-            fileExtension = '';
-            conversionTypeSelect.innerHTML = `<option value="" selected>${languageManager.getText('selectFile')}</option>`;
-            conversionTypeSelect.disabled = true;
-            convertButton.disabled = true;
-            languageSelectionContainer.style.display = 'none';
-            hideMessage();
+        if (!file) {
+            resetConverterState();
+            return;
         }
 
-        // 文件变更后转换类型被重置，同步更新动态提示
+        const fileName = file.name;
+        fileExtension = fileName.substring(fileName.lastIndexOf('.')).toLowerCase();
+
+        if (!isExtensionAllowed(fileExtension)) {
+            resetConverterState();
+            showMessage(languageManager.getText('unsupportedFile'), 'warning');
+            return;
+        }
+
+        if (currentTab === 'convert') {
+            populateConversionOptions();
+        }
+        convertButton.disabled = false;
         updateConversionHint();
     });
 
@@ -132,7 +154,7 @@ function bindEventListeners() {
         e.preventDefault();
 
         const file = fileInput.files[0];
-        const conversionType = conversionTypeSelect.value;
+        const conversionType = getEffectiveConversionType();
 
         if (!file) {
             showMessage(languageManager.getText('selectFileWarning'), 'warning');
@@ -141,6 +163,12 @@ function bindEventListeners() {
 
         if (!conversionType) {
             showMessage(languageManager.getText('selectTypeWarning'), 'warning');
+            return;
+        }
+
+        // 口述稿智能检查走独立接口，不进入转换任务队列
+        if (conversionType === 'narration_check') {
+            await submitNarrationCheck(file);
             return;
         }
 
@@ -210,34 +238,9 @@ function bindEventListeners() {
                     // 其他转换：同步模式
                     taskStateManager.updatePhase('download');
                     
-                    // 转换成功，处理文件下载
+                    // 转换成功，处理文件下载（文件名由后端统一负责命名）
                     const blob = await response.blob();
-                    const downloadUrl = window.URL.createObjectURL(blob);
-                    const link = document.createElement('a');
-                    link.href = downloadUrl;
-                    
-                    // 从 Content-Disposition 响应头获取文件名（后端统一负责命名）
-                    let filename = null;
-                    const cd = response.headers.get('content-disposition');
-                    if (cd) {
-                        // 优先匹配 filename*=utf-8'' 编码格式
-                        const utf8Match = cd.match(/filename\*=(?:utf-8|UTF-8)''([^;]+)/);
-                        if (utf8Match) {
-                            filename = decodeURIComponent(utf8Match[1].trim());
-                        } else {
-                            // 回退匹配 filename="xxx" 引号格式
-                            const quotedMatch = cd.match(/filename="([^;]+)"/);
-                            if (quotedMatch) {
-                                filename = quotedMatch[1].trim();
-                            }
-                        }
-                    }
-                    
-                    link.download = filename;
-                    document.body.appendChild(link);
-                    link.click();
-                    document.body.removeChild(link);
-                    window.URL.revokeObjectURL(downloadUrl);
+                    triggerBlobDownload(blob, extractDownloadFilename(response));
 
                     showMessage(languageManager.getText('conversionComplete'), 'success');
                     taskStateManager.endTask();
@@ -312,17 +315,28 @@ function updateLanguageOptions() {
 
 /**
  * 更新转换类型下方的动态上下文提示
- * 根据当前所选转换类型，显示对应的一句话说明（key 为 hint_<转换类型value>）
+ * 根据当前生效的转换类型，显示对应的一句话说明（key 为 hint_<转换类型value>）
  */
 function updateConversionHint() {
     const hintEl = document.getElementById('conversionHint');
     if (!hintEl || !conversionTypeSelect || !languageManager) return;
 
-    const value = conversionTypeSelect.value;
+    const value = getEffectiveConversionType();
+
+    // 转换类型下拉框仅在格式转换 tab 有意义
+    if (conversionTypeContainer) {
+        conversionTypeContainer.style.display = currentTab === 'convert' ? 'block' : 'none';
+    }
+    // SUP 语言选择仅在格式转换 tab 选中 SUP 文件时出现
     if (languageSelectionContainer) {
-        const needsOcr = fileExtension === '.sup' && value !== 'auto_narration_timing';
+        const needsOcr = currentTab === 'convert' && fileExtension === '.sup';
         languageSelectionContainer.style.display = needsOcr ? 'block' : 'none';
     }
+    // 对白字幕上传区仅在检查 tab 出现
+    if (dialogueFileContainer) {
+        dialogueFileContainer.style.display = currentTab === 'check' ? 'block' : 'none';
+    }
+
     if (!value) {
         hintEl.style.display = 'none';
         hintEl.textContent = '';
@@ -342,28 +356,153 @@ function updateConversionHint() {
 }
 
 /**
- * 定义转换类型选项
+ * 定义格式转换 tab 的转换类型选项（打轴与检查由各自 tab 固定，不在此列出）
  */
 function getConversionOptions() {
     return {
         '.ass': [
             { value: 'ass_to_srt', getText: () => languageManager.getText('assToSrt') },
-            { value: 'subtitle_to_excel', getText: () => languageManager.getText('subtitleToExcel') },
-            { value: 'auto_narration_timing', getText: () => languageManager.getText('auto_narration_timing') }
+            { value: 'subtitle_to_excel', getText: () => languageManager.getText('subtitleToExcel') }
         ],
         '.srt': [
-            { value: 'subtitle_to_excel', getText: () => languageManager.getText('srtToExcel') },
-            { value: 'auto_narration_timing', getText: () => languageManager.getText('auto_narration_timing') }
+            { value: 'subtitle_to_excel', getText: () => languageManager.getText('srtToExcel') }
         ],
         '.xlsx': [
             { value: 'xlsx_to_srt', getText: () => languageManager.getText('xlsxToSrt') }
         ],
         '.sup': [
             { value: 'sup_to_srt', getText: () => languageManager.getText('supToSrt') },
-            { value: 'sup_to_excel', getText: () => languageManager.getText('supToExcel') },
-            { value: 'auto_narration_timing', getText: () => languageManager.getText('auto_narration_timing') }
+            { value: 'sup_to_excel', getText: () => languageManager.getText('supToExcel') }
         ]
     };
+}
+
+// ==================== 功能 tab ====================
+
+/**
+ * 初始化功能 tab：绑定点击与键盘事件，并恢复上次选择的 tab
+ */
+function initTabs() {
+    if (!tabButtons.length) return;
+
+    tabButtons.forEach((button, index) => {
+        button.addEventListener('click', () => switchTab(button.dataset.tab));
+        button.addEventListener('keydown', (event) => {
+            if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+            event.preventDefault();
+            const offset = event.key === 'ArrowRight' ? 1 : -1;
+            const next = tabButtons[(index + offset + tabButtons.length) % tabButtons.length];
+            next.focus();
+            switchTab(next.dataset.tab);
+        });
+    });
+
+    let stored = null;
+    try {
+        stored = localStorage.getItem(TAB_STORAGE_KEY);
+    } catch (e) {
+        stored = null;
+    }
+    switchTab(TAB_BUTTON_IDS[stored] ? stored : 'convert', { silent: true });
+}
+
+/**
+ * 切换功能 tab：更新导航状态、重置表单，并按 tab 应用文案与可接受的文件类型
+ */
+function switchTab(tab, options = {}) {
+    if (!TAB_BUTTON_IDS[tab]) return;
+    currentTab = tab;
+
+    tabButtons.forEach(button => {
+        const active = button.dataset.tab === tab;
+        button.classList.toggle('active', active);
+        button.setAttribute('aria-selected', active ? 'true' : 'false');
+        button.setAttribute('tabindex', active ? '0' : '-1');
+    });
+    if (form) form.setAttribute('aria-labelledby', TAB_BUTTON_IDS[tab]);
+
+    // 切换功能时重置文件、结果与提示，避免跨功能残留
+    resetConverterState();
+    if (checkReportViewer) checkReportViewer.hide();
+    hideMessage();
+
+    if (fileInput) fileInput.setAttribute('accept', TAB_ACCEPT[tab]);
+    applyTabTexts();
+    updateConversionHint();
+
+    if (!options.silent) {
+        try {
+            localStorage.setItem(TAB_STORAGE_KEY, tab);
+        } catch (e) {
+            // 隐私模式下可能无法写入，忽略即可
+        }
+    }
+}
+
+/**
+ * 按当前 tab 应用上传区文案（语言切换后需重新调用）
+ */
+function applyTabTexts() {
+    if (!languageManager) return;
+    const labelKey = TAB_LABEL_KEYS[currentTab];
+    const helpKey = TAB_HELP_KEYS[currentTab];
+    if (fileLabelEl && labelKey) fileLabelEl.textContent = languageManager.getText(labelKey);
+    if (fileHelpEl && helpKey) fileHelpEl.textContent = languageManager.getText(helpKey);
+}
+
+/**
+ * 重置表单状态：清空文件选择、转换类型与各类提示
+ */
+function resetConverterState() {
+    if (fileInput) fileInput.value = '';
+    if (dialogueFileInput) dialogueFileInput.value = '';
+    fileExtension = '';
+
+    if (conversionTypeSelect) {
+        conversionTypeSelect.innerHTML = `<option value="" selected>${languageManager.getText('selectFile')}</option>`;
+        conversionTypeSelect.disabled = true;
+    }
+    if (convertButton) convertButton.disabled = true;
+    if (targetLanguageSelect) targetLanguageSelect.disabled = false;
+    showSupProgress(false);
+    const cancelButton = document.getElementById('cancelConversionBtn');
+    if (cancelButton) cancelButton.hidden = true;
+}
+
+/**
+ * 当前 tab 下实际生效的转换类型
+ */
+function getEffectiveConversionType() {
+    if (TAB_FIXED_CONVERSION[currentTab]) return TAB_FIXED_CONVERSION[currentTab];
+    return conversionTypeSelect ? conversionTypeSelect.value : '';
+}
+
+/**
+ * 当前 tab 是否接受该扩展名
+ */
+function isExtensionAllowed(extension) {
+    const allowed = TAB_ALLOWED_EXTENSIONS[currentTab] || [];
+    return allowed.includes(extension);
+}
+
+/**
+ * 按文件扩展名重建转换类型下拉框（仅格式转换 tab）
+ */
+function populateConversionOptions() {
+    if (!conversionTypeSelect) return;
+    conversionTypeSelect.innerHTML = `<option value="" selected>${languageManager.getText('selectFile')}</option>`;
+    const options = getConversionOptions()[fileExtension];
+    if (options && options.length > 0) {
+        options.forEach(option => {
+            const opt = document.createElement('option');
+            opt.value = option.value;
+            opt.textContent = option.getText();
+            conversionTypeSelect.appendChild(opt);
+        });
+        conversionTypeSelect.disabled = false;
+    } else {
+        conversionTypeSelect.disabled = true;
+    }
 }
 
 /**
@@ -449,6 +588,140 @@ window.ScriptGridDebug = {
         return null;
     }
 };
+
+// ==================== 口述稿智能检查 ====================
+
+/**
+ * 从 Content-Disposition 响应头解析文件名（后端统一负责命名）
+ */
+function extractDownloadFilename(response) {
+    const cd = response.headers.get('content-disposition');
+    if (!cd) return null;
+    // 优先匹配 filename*=utf-8'' 编码格式
+    const utf8Match = cd.match(/filename\*=(?:utf-8|UTF-8)''([^;]+)/);
+    if (utf8Match) return decodeURIComponent(utf8Match[1].trim());
+    // 回退匹配 filename="xxx" 引号格式
+    const quotedMatch = cd.match(/filename="([^;]+)"/);
+    if (quotedMatch) return quotedMatch[1].trim();
+    return null;
+}
+
+/**
+ * 触发浏览器下载一个 Blob
+ */
+function triggerBlobDownload(blob, filename) {
+    const downloadUrl = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = downloadUrl;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.URL.revokeObjectURL(downloadUrl);
+}
+
+/**
+ * 组装口述稿检查的表单数据，报告语言跟随前端当前语言
+ */
+function buildCheckFormData(file) {
+    const formData = new FormData();
+    formData.append('file', file);
+    const dialogueFile = dialogueFileInput && dialogueFileInput.files[0];
+    if (dialogueFile) formData.append('dialogue_file', dialogueFile);
+    formData.append('lang', languageManager.currentLang);
+    return formData;
+}
+
+/**
+ * 检查过程中禁用或恢复表单控件
+ */
+function setCheckControlsDisabled(disabled) {
+    if (fileInput) fileInput.disabled = disabled;
+    if (dialogueFileInput) dialogueFileInput.disabled = disabled;
+    if (conversionTypeSelect) conversionTypeSelect.disabled = disabled;
+    if (convertButton) convertButton.disabled = disabled;
+}
+
+/**
+ * 提交口述稿检查并展示报告
+ */
+async function submitNarrationCheck(file, options = {}) {
+    const silent = options.silent === true;
+    if (!silent) {
+        showLoading(true);
+        setCheckControlsDisabled(true);
+    }
+    try {
+        const response = await fetch('/api/check', {
+            method: 'POST',
+            body: buildCheckFormData(file)
+        });
+
+        if (!response.ok) {
+            const error = await response.json().catch(() => ({}));
+            showMessage(error.detail || languageManager.getText('checkFailed'), 'danger');
+            return;
+        }
+
+        const report = await response.json();
+        if (checkReportViewer) {
+            checkReportViewer.show(report);
+        } else {
+            showMessage(languageManager.getText('checkReportUnavailable'), 'warning');
+        }
+        if (!silent) showMessage(languageManager.getText('checkComplete'), 'success');
+    } catch (error) {
+        console.error('口述稿检查失败:', error);
+        showMessage(`${languageManager.getText('checkFailed')}: ${error.message}`, 'danger');
+    } finally {
+        if (!silent) {
+            showLoading(false);
+            setCheckControlsDisabled(false);
+        }
+    }
+}
+
+/**
+ * 语言切换后按新语言重新生成报告
+ */
+function refreshCheckReport() {
+    const file = fileInput && fileInput.files[0];
+    if (!file) return;
+    submitNarrationCheck(file, { silent: true });
+}
+
+/**
+ * 下载 xlsx 格式的检查报告
+ */
+async function downloadCheckReport() {
+    const file = fileInput && fileInput.files[0];
+    if (!file) {
+        showMessage(languageManager.getText('selectFileWarning'), 'warning');
+        return;
+    }
+    if (checkReportViewer) checkReportViewer.setDownloading(true);
+    try {
+        const response = await fetch('/api/check/export', {
+            method: 'POST',
+            body: buildCheckFormData(file)
+        });
+
+        if (!response.ok) {
+            const error = await response.json().catch(() => ({}));
+            showMessage(error.detail || languageManager.getText('checkExportFailed'), 'danger');
+            return;
+        }
+
+        const blob = await response.blob();
+        triggerBlobDownload(blob, extractDownloadFilename(response));
+        showMessage(languageManager.getText('checkExportComplete'), 'success');
+    } catch (error) {
+        console.error('检查报告下载失败:', error);
+        showMessage(`${languageManager.getText('checkExportFailed')}: ${error.message}`, 'danger');
+    } finally {
+        if (checkReportViewer) checkReportViewer.setDownloading(false);
+    }
+}
 
 // 页面加载时初始化
 document.addEventListener('DOMContentLoaded', function() {

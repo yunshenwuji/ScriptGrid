@@ -224,3 +224,6 @@ ScriptGrid/
 # 本地验收生成的结果、基线副本和截图
 /test/.verification/
 
+# Playwright CLI 运行时产物（页面快照、截图、下载文件），不纳入版本控制
+.playwright-cli/
+

@@ -36,6 +36,7 @@ In audio description creation team collaboration, there is often a need to conve
 - **Subtitle Format Interchange**: Convert `.ass` format to the more universal `.srt` format
 - **SUP PGS Support**: Convert `.sup` format image subtitles to `.srt` or `.xlsx` formats
 - **Auto Narration Timing**: Automatically analyzes dialogue subtitle files (SRT/ASS/SUP) to identify gaps without dialogue, generating narration subtitle timeline templates for audio description professionals
+- **Narration Check**: Upload a narration script with a timeline (SRT/ASS/XLSX) to check every entry against preset rules and generate a report, with an optional dialogue subtitle for cross-checking
 
 ### ⚙️ Intelligent Recognition and Extraction
 
@@ -61,33 +62,53 @@ You can directly visit the website below to start using immediately:
 
 ### Usage Steps
 
-1. **Select File**: Click the "Select Subtitle File" button to upload your file (supports .ass, .srt, .xlsx, .sup formats)
-2. **Choose Conversion Type**: The system will automatically recognize the file type and display available conversion options
-3. **Start Conversion**: Click the "Start Conversion" button
-4. **Download Result**: After conversion is complete, the file will automatically download to your device
+1. **Choose a Feature**: The top of the page provides three tabs — Narration Format Conversion, Auto Narration Timing and Narration Check. Switch to the one you need first.
+2. **Select File**: Upload the file for that feature (supported formats are listed below); switching tabs resets the selected files and results.
+3. **Choose Conversion Type**: Needed only in the conversion tab, which lists the available conversions based on the file format.
+4. **Start Processing**: Click the "Start Processing" button.
+5. **Get the Result**: Conversion features download the file automatically; Narration Check shows the report on the page and can also download an xlsx report.
 
 ### Supported Conversion Types
 
-| Input Format | Output Format | Description |
-|-------------|---------------|-------------|
-| .ass | .srt | ASS subtitle to SRT format |
-| .ass | .xlsx | ASS subtitle to Excel spreadsheet |
-| .srt | .xlsx | SRT subtitle to Excel spreadsheet |
-| .xlsx | .srt | Excel spreadsheet to SRT subtitle |
-| .sup | .srt | SUP PGS subtitle to SRT format |
-| .sup | .xlsx | SUP PGS subtitle to Excel spreadsheet |
-| .srt/.ass/.sup | .srt | Auto Narration Timing - generates narration subtitle with placeholder text |
+| Feature tab | Input Format | Output Format | Description |
+|-------------|-------------|---------------|-------------|
+| Narration Format Conversion | .ass | .srt | ASS subtitle to SRT format |
+| Narration Format Conversion | .ass | .xlsx | ASS subtitle to Excel spreadsheet |
+| Narration Format Conversion | .srt | .xlsx | SRT subtitle to Excel spreadsheet |
+| Narration Format Conversion | .xlsx | .srt | Excel spreadsheet to SRT subtitle |
+| Narration Format Conversion | .sup | .srt | SUP PGS subtitle to SRT format |
+| Narration Format Conversion | .sup | .xlsx | SUP PGS subtitle to Excel spreadsheet |
+| Auto Narration Timing | .srt/.ass/.sup | .srt | Generates narration subtitle with placeholder text |
+| Narration Check | .srt/.ass/.xlsx | .xlsx | Generates a check report spreadsheet with annotation columns |
 
 ### Auto Narration Timing
 
 **Usage:**
-1. Upload dialogue subtitle file (supports SRT/ASS/SUP formats)
-2. Select "Auto Narration Timing"
-3. Automatically generates SRT narration subtitle with placeholder text
+1. Switch to the "Auto Narration Timing" tab
+2. Upload dialogue subtitle file (supports SRT/ASS/SUP formats)
+3. Click "Start Processing" to generate SRT narration subtitle with placeholder text
 
 **Technical Details:**
 - 500ms gap between narration and adjacent dialogue
 - Minimum 1-second duration per narration entry, with no maximum limit
+
+### Narration Check
+
+**Usage:**
+1. Switch to the "Narration Check" tab
+2. Upload a narration script file with a timeline (supports SRT/ASS/XLSX formats), optionally add a dialogue subtitle
+3. Click "Start Processing" to view the check report on the page, or download the Excel report with annotation columns
+
+**What is checked:**
+- Timeline and structure: unparsable timecodes, end time not later than start time, entries out of order, overlapping adjacent entries, abnormal entry index, inconsistent timecode precision
+- Content completeness: empty text, unreplaced placeholder, punctuation-only text, abnormal whitespace, mixed half-width and full-width punctuation, forbidden terms, non-standard term spelling
+- Duration and characters per second: entries shorter than 1 second or longer than 30 seconds, and characters per second outside the 3-5.5 range
+- Cross-check with dialogue (requires a dialogue subtitle): overlapping dialogue timing, gaps below 500ms, entries outside any available dialogue gap, and text that repeats the dialogue
+
+**Technical Details:**
+- Issues are reported as Error, Warning or Info, all listed at once, and never block the check
+- The report language follows the interface language; when no dialogue subtitle is provided, the report lists the rules that were not run
+- The downloaded report keeps the original four narration columns and appends check result, severity, message, suggestion and rule
 
 ## 🛠️ Technical Architecture
 
@@ -122,6 +143,7 @@ ScriptGrid/
 ├── pgsreader.py               # SUP PGS file parser
 ├── imagemaker.py              # Image processing module
 ├── parsers/                   # Subtitle parsers (ass / srt / sup / xlsx)
+├── checkers/                  # Narration check rules, lexicon and bilingual report text
 ├── ocr/                       # PP-OCRv6 inference runtime and model manifest
 ├── tools/                     # Model preparation and dependency lock scripts
 ├── static/                    # Frontend static resources
@@ -219,6 +241,7 @@ ScriptGrid/
 - Linux uses the standard `onnxruntime` CPU provider only; no Intel GPU plugin or user-space driver is installed, and no GPU device mapping is required. GPU failure falls back to CPU without changing model tier; a native DLL import failure requires environment repair.
 - `GET /api/ocr/status` reports initialized sessions, requested/actual backends, fallback reasons and counters without loading models. A listed provider does not prove every operator executes on the GPU.
 - Use one Uvicorn worker. Existing queue, cancellation, SSE and download leases remain in place. Pure SUP timeline conversion never initializes OCR.
+- Narration check uses `POST /api/check` and `POST /api/check/export` and never enters the OCR task queue.
 - Run unit tests with `python -m unittest discover -s test -p "test_*.py"` and existing format goldens with `python test/verify_ocr_cpu.py formats`. This helper now only supports `formats` and `fixtures`, without loading OCR or historical source code. For real OCR, convert the same SUP three times through the page and check the text, timeline and failed-frame prompts. Verification artifacts from explicit runs are stored in the ignored `test/.verification/` directory, and goldens are never modified.
 
 ### Stop Service

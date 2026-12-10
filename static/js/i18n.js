@@ -111,6 +111,7 @@ const languages = {
         changelogError: '加载更新日志失败，请稍后重试',
         changelogEmpty: '暂无更新日志',
         changelogViewBtn: '查看更新日志',
+        changelogGotIt: '我知道了',
 
         // 使用说明
         usageTitle: '使用说明',
@@ -125,7 +126,43 @@ const languages = {
         hint_xlsx_to_srt: '将表格转换回 .srt 字幕；首行表头需为「序号 / 开始时间 / 结束时间 / 字幕内容」。',
         hint_sup_to_srt: '通过 PP-OCRv6 统一多语识别 SUP 图像字幕并生成 .srt。',
         hint_sup_to_excel: '通过 PP-OCRv6 统一多语识别 SUP 图像字幕并导出为 Excel 表格。',
-        hint_auto_narration_timing: '在对白空隙自动生成带占位文本的口述稿条目（间隔 500ms，最短 1s，超 30s 等分）。'
+        hint_auto_narration_timing: '在对白空隙自动生成带占位文本的口述稿条目（间隔 500ms，最短 1s，超 30s 等分）。',
+
+        // 口述稿智能检查
+        narration_check: '口述稿智能检查',
+        hint_narration_check: '按预设检查点检查口述稿并生成检查报告；提供对白字幕后会额外检查重叠、间隔与内容重复。',
+        dialogueFileLabel: '对白字幕（可选）',
+        dialogueFileHelp: '可选。提供后会额外检查口述稿与对白的重叠、间隔与内容重复。',
+        checkFailed: '检查失败',
+        checkComplete: '检查完成，报告已生成。',
+        checkExportFailed: '报告下载失败',
+        checkExportComplete: '检查报告已开始下载。',
+        checkReportUnavailable: '报告面板加载失败，请刷新页面后重试。',
+        checkReportTitle: '口述稿检查报告',
+        checkReportDownload: '下载报告 (.xlsx)',
+        checkSummaryTotal: '口述稿条目',
+        checkSummaryError: '错误',
+        checkSummaryWarning: '警告',
+        checkSummaryInfo: '提示',
+        checkSummarySkipped: '未执行的检查项（未提供对白字幕）',
+        checkSummaryDialogueIgnored: '对白中有 {count} 条时间码无法解析，已忽略。',
+        checkNoIssue: '未发现问题。',
+        checkTablePosition: '位置',
+        checkTableIndex: '序号',
+        checkTableTime: '时间',
+        checkTableSeverity: '级别',
+        checkTableRule: '规则',
+        checkTableMessage: '问题说明',
+        checkTableSuggestion: '建议修改',
+
+        // 功能 tab
+        tabConvert: '口述稿格式转换',
+        tabTiming: '空白口述稿自动打轴',
+        tabCheck: '口述稿智能检查',
+        fileLabelTiming: '选择对白字幕文件',
+        fileHelpTiming: '支持 .srt, .ass, .sup 格式。',
+        fileLabelCheck: '选择口述稿文件',
+        fileHelpCheck: '支持 .ass, .srt, .xlsx 格式，需带时间轴。'
     },
 
     'en': {
@@ -234,6 +271,7 @@ const languages = {
         changelogError: 'Failed to load changelog, please try again later',
         changelogEmpty: 'No changelog entries',
         changelogViewBtn: 'View Changelog',
+        changelogGotIt: 'Got it',
 
         // 使用说明
         usageTitle: 'User Guide',
@@ -248,7 +286,43 @@ const languages = {
         hint_xlsx_to_srt: 'Convert the spreadsheet back into .srt; the header row must be Index / Start Time / End Time / Text.',
         hint_sup_to_srt: 'Recognize SUP image subtitles with unified multilingual PP-OCRv6 and generate .srt.',
         hint_sup_to_excel: 'Recognize SUP image subtitles with unified multilingual PP-OCRv6 and export to Excel.',
-        hint_auto_narration_timing: 'Auto-create placeholder narration entries in the gaps between dialogue (500ms gap, min 1s, split above 30s).'
+        hint_auto_narration_timing: 'Auto-create placeholder narration entries in the gaps between dialogue (500ms gap, min 1s, split above 30s).',
+
+        // Narration check
+        narration_check: 'Narration Check',
+        hint_narration_check: 'Check the narration script against preset rules and generate a report; add a dialogue subtitle to also check overlap, gaps and repeated content.',
+        dialogueFileLabel: 'Dialogue Subtitle (optional)',
+        dialogueFileHelp: 'Optional. When provided, the check also covers overlap, gaps and repeated content against the dialogue.',
+        checkFailed: 'Check failed',
+        checkComplete: 'Check completed, the report is ready.',
+        checkExportFailed: 'Failed to download the report',
+        checkExportComplete: 'The check report download has started.',
+        checkReportUnavailable: 'The report panel failed to load. Please refresh the page and try again.',
+        checkReportTitle: 'Narration Check Report',
+        checkReportDownload: 'Download Report (.xlsx)',
+        checkSummaryTotal: 'Narration entries',
+        checkSummaryError: 'Errors',
+        checkSummaryWarning: 'Warnings',
+        checkSummaryInfo: 'Infos',
+        checkSummarySkipped: 'Rules not run (no dialogue subtitle provided)',
+        checkSummaryDialogueIgnored: '{count} dialogue entries were ignored because their timecode could not be parsed.',
+        checkNoIssue: 'No issues found.',
+        checkTablePosition: 'Position',
+        checkTableIndex: 'Index',
+        checkTableTime: 'Time',
+        checkTableSeverity: 'Severity',
+        checkTableRule: 'Rule',
+        checkTableMessage: 'Message',
+        checkTableSuggestion: 'Suggestion',
+
+        // Feature tabs
+        tabConvert: 'Narration Format Conversion',
+        tabTiming: 'Auto Narration Timing',
+        tabCheck: 'Narration Check',
+        fileLabelTiming: 'Select Dialogue Subtitle File',
+        fileHelpTiming: 'Supports .srt, .ass, .sup formats.',
+        fileLabelCheck: 'Select Narration File',
+        fileHelpCheck: 'Supports .ass, .srt, .xlsx formats; a timeline is required.'
     }
 };
 
@@ -328,12 +402,22 @@ class LanguageManager {
             usageGuideViewer.onLanguageChange();
         }
 
+        // 通知检查报告查看器语言已切换
+        if (typeof checkReportViewer !== 'undefined' && checkReportViewer) {
+            checkReportViewer.onLanguageChange();
+        }
+
         // 刷新转换类型动态提示与尚未收到下一条 SSE 的任务状态。
         if (typeof updateConversionHint === 'function') {
             updateConversionHint();
         }
         if (typeof refreshSupProgressLanguage === 'function') {
             refreshSupProgressLanguage(this);
+        }
+
+        // 按当前功能 tab 重新应用上传区文案
+        if (typeof applyTabTexts === 'function') {
+            applyTabTexts();
         }
     }
     
@@ -419,6 +503,9 @@ class LanguageManager {
                     break;
                 case 'auto_narration_timing':
                     textKey = 'auto_narration_timing';
+                    break;
+                case 'narration_check':
+                    textKey = 'narration_check';
                     break;
             }
             

@@ -8,21 +8,25 @@
             },
             "body": {
                 "zh-CN": [
-                    { "type": "p", "text": "述格支持字幕、表格与图像字幕之间的互转，以及空白口述稿自动打轴。选择文件后，转换类型下拉框会根据文件格式自动列出可用选项。" },
-                    { "type": "table", "headers": ["上传文件", "可选转换"], "rows": [
-                        [".ass", "ASS 转 SRT ｜ 字幕转表格 ｜ 空白口述稿自动打轴"],
-                        [".srt", "字幕转表格 ｜ 空白口述稿自动打轴"],
-                        [".xlsx", "表格转字幕"],
-                        [".sup", "SUP 转 SRT ｜ SUP 转表格 ｜ 空白口述稿自动打轴"]
+                    { "type": "p", "text": "述格提供三个功能入口：口述稿格式转换、空白口述稿自动打轴与口述稿智能检查。先切换到对应的 tab，再上传文件；格式转换 tab 会根据文件格式自动列出可用的转换类型。" },
+                    { "type": "table", "headers": ["功能 tab", "上传文件", "可选转换"], "rows": [
+                        ["口述稿格式转换", ".ass", "ASS 转 SRT ｜ 字幕转表格"],
+                        ["口述稿格式转换", ".srt", "字幕转表格"],
+                        ["口述稿格式转换", ".xlsx", "表格转字幕"],
+                        ["口述稿格式转换", ".sup", "SUP 转 SRT ｜ SUP 转表格"],
+                        ["空白口述稿自动打轴", ".srt / .ass / .sup", "自动生成带占位文本的口述稿"],
+                        ["口述稿智能检查", ".srt / .ass / .xlsx", "生成检查报告（可选上传对白字幕）"]
                     ] }
                 ],
                 "en": [
-                    { "type": "p", "text": "ScriptGrid converts between subtitles, spreadsheets, and image-based subtitles, and can auto-time blank narration scripts. After you pick a file, the conversion-type dropdown lists the options available for that format." },
-                    { "type": "table", "headers": ["Uploaded file", "Available conversions"], "rows": [
-                        [".ass", "ASS to SRT ｜ Subtitle to Excel ｜ Auto Narration Timing"],
-                        [".srt", "Subtitle to Excel ｜ Auto Narration Timing"],
-                        [".xlsx", "Excel to Subtitle"],
-                        [".sup", "SUP to SRT ｜ SUP to Excel ｜ Auto Narration Timing"]
+                    { "type": "p", "text": "ScriptGrid provides three feature tabs: Narration Format Conversion, Auto Narration Timing and Narration Check. Switch to a tab first, then upload your file; the conversion tab lists the available conversion types based on the file format." },
+                    { "type": "table", "headers": ["Feature tab", "Uploaded file", "Available conversions"], "rows": [
+                        ["Narration Format Conversion", ".ass", "ASS to SRT ｜ Subtitle to Excel"],
+                        ["Narration Format Conversion", ".srt", "Subtitle to Excel"],
+                        ["Narration Format Conversion", ".xlsx", "Excel to Subtitle"],
+                        ["Narration Format Conversion", ".sup", "SUP to SRT ｜ SUP to Excel"],
+                        ["Auto Narration Timing", ".srt / .ass / .sup", "Auto-create narration entries with placeholder text"],
+                        ["Narration Check", ".srt / .ass / .xlsx", "Generate a check report (dialogue subtitle optional)"]
                     ] }
                 ]
             }
@@ -36,12 +40,14 @@
             "body": {
                 "zh-CN": [
                     { "type": "list", "items": [
+                        "在「口述稿格式转换」tab 中操作。",
                         "ASS 转 SRT：将 .ass 字幕转换为通用的 .srt 格式。",
                         "字幕转表格：将 .ass 或 .srt 字幕导出为 Excel 表格，包含「序号、开始时间、结束时间、字幕内容」四列，便于逐条校对与编辑。"
                     ] }
                 ],
                 "en": [
                     { "type": "list", "items": [
+                        "Work in the \"Narration Format Conversion\" tab.",
                         "ASS to SRT: convert .ass subtitles to the universal .srt format, preserving line breaks and formatting.",
                         "Subtitle to Excel: export .ass or .srt subtitles to a spreadsheet with four columns (Index, Start Time, End Time, Text) for easy line-by-line proofreading and editing."
                     ] }
@@ -56,7 +62,7 @@
             },
             "body": {
                 "zh-CN": [
-                    { "type": "p", "text": "将 .xlsx 表格转换回 .srt 字幕。为保证正确解析，表格需满足以下要求：" },
+                    { "type": "p", "text": "在「口述稿格式转换」tab 中，将 .xlsx 表格转换回 .srt 字幕。为保证正确解析，表格需满足以下要求：" },
                     { "type": "list", "items": [
                         "首行表头必须依次为：序号、开始时间、结束时间、字幕内容（仅校验前 4 列，之后多余的空列会被忽略）。",
                         "字幕数据从表头的下一行开始填写，空行会被自动跳过。",
@@ -64,7 +70,7 @@
                     ] }
                 ],
                 "en": [
-                    { "type": "p", "text": "Convert an .xlsx spreadsheet back into .srt subtitles. For correct parsing, the spreadsheet must meet these requirements:" },
+                    { "type": "p", "text": "In the \"Narration Format Conversion\" tab, convert an .xlsx spreadsheet back into .srt subtitles. For correct parsing, the spreadsheet must meet these requirements:" },
                     { "type": "list", "items": [
                         "The header row must be, in order: Index, Start Time, End Time, Text (only the first 4 columns are validated; extra trailing columns are ignored).",
                         "Subtitle data starts from the row right after the header; blank rows are skipped automatically.",
@@ -81,7 +87,7 @@
             },
             "body": {
                 "zh-CN": [
-                    { "type": "p", "text": "针对 .sup（PGS）图像字幕，述格通过 OCR 识别画面中的文字并生成 SRT 或 Excel。" },
+                    { "type": "p", "text": "在「口述稿格式转换」tab 中，针对 .sup（PGS）图像字幕，述格通过 OCR 识别画面中的文字并生成 SRT 或 Excel。" },
                     { "type": "list", "items": [
                         "字幕语言默认为「自动多语识别」；PP-OCRv6 使用同一模型识别全部受支持文字，无需先判断语言，手动选择也不会切换模型或限制字符集。",
                         "模型覆盖简体中文、繁体中文、英语、日语及46种拉丁文字语言，共50语种；包含德语、法语和越南语等。",
@@ -89,7 +95,7 @@
                     ] }
                 ],
                 "en": [
-                    { "type": "p", "text": "For .sup (PGS) image-based subtitles, ScriptGrid uses OCR to recognize the on-screen text and generate SRT or Excel output." },
+                    { "type": "p", "text": "In the \"Narration Format Conversion\" tab, for .sup (PGS) image-based subtitles, ScriptGrid uses OCR to recognize the on-screen text and generate SRT or Excel output." },
                     { "type": "list", "items": [
                         "Subtitle language defaults to \"Automatic Multilingual OCR\". PP-OCRv6 recognizes all supported text with one model, without a language-detection pass. Manual selection does not switch models or restrict the character set.",
                         "The models cover 50 languages: Simplified Chinese, Traditional Chinese, English, Japanese, and 46 Latin-script languages, including German, French, and Vietnamese.",
@@ -106,7 +112,7 @@
             },
             "body": {
                 "zh-CN": [
-                    { "type": "p", "text": "本功能可帮助口述影像创作者对空白的口述稿一键完成时间轴标注，后续撰稿时，只需根据实际情况微调时间即可。上传 .ass / .srt / .sup 文件后选择该功能，述格会基于对白字幕智能推算出没有对白的片段，然后自动生成带占位文本的口述稿条目，最终输出一份标准 srt 文件。" },
+                    { "type": "p", "text": "切换到「空白口述稿自动打轴」tab 并上传对白字幕（.ass / .srt / .sup），述格会基于对白字幕智能推算出没有对白的片段，然后自动生成带占位文本的口述稿条目，最终输出一份标准 srt 文件。" },
                     { "type": "list", "items": [
                         "生成的口述稿与前后对白之间保持 500 毫秒间隔，单条最短持续 1 秒。",
                         "超过 30 秒的超长空白段会被等分为多段，子段之间同样保持 500 毫秒间隔，避免单条时长过长。",
@@ -114,11 +120,40 @@
                     ] }
                 ],
                 "en": [
-                    { "type": "p", "text": "This feature helps audio description creators annotate the timeline of a blank narration script in one click, so that when writing later you only need to fine-tune the timings as needed. Upload an .ass / .srt / .sup file and select this feature; based on the dialogue subtitles, ScriptGrid intelligently infers the segments that have no dialogue, then automatically generates placeholder narration entries and finally outputs a standard .srt file." },
+                    { "type": "p", "text": "Switch to the \"Auto Narration Timing\" tab and upload the dialogue subtitles (.ass / .srt / .sup). Based on the dialogue subtitles, ScriptGrid intelligently infers the segments that have no dialogue, then automatically generates placeholder narration entries and finally outputs a standard .srt file." },
                     { "type": "list", "items": [
                         "Generated narration keeps a 500 ms gap from the surrounding dialogue, and each entry lasts at least 1 second.",
                         "Blank segments longer than 30 seconds are split evenly into multiple entries, each also separated by a 500 ms gap, to avoid overly long single entries.",
                         "After generation, replace the placeholder text in the spreadsheet with your actual narration."
+                    ] }
+                ]
+            }
+        },
+        {
+            "id": "narration_check",
+            "title": {
+                "zh-CN": "口述稿智能检查",
+                "en": "Narration Check"
+            },
+            "body": {
+                "zh-CN": [
+                    { "type": "p", "text": "切换到「口述稿智能检查」tab，上传带时间轴的口述稿（.ass / .srt / .xlsx），述格会按预设检查点逐条检查并生成检查报告，报告可直接在页面上查看，也可下载为带批注列的 Excel 表格。对白字幕为可选项，提供后会额外检查口述稿与对白的重叠、间隔与内容重复。" },
+                    { "type": "list", "items": [
+                        "时间轴与结构：时间码无法解析、结束时间早于或等于开始时间、条目乱序、相邻条目重叠、序号异常、时间码精度不统一。",
+                        "内容完整性：文本为空、占位符未替换、文本仅含标点、空白字符异常、中英标点混用、禁用词、术语写法不规范。",
+                        "时长与字秒数：单条过短（低于 1 秒）、单条过长（超过 30 秒）、字秒数超出 3–5.5 的范围。",
+                        "与对白交叉（需提供对白字幕）：与对白时间重叠、与对白间隔不足 500 毫秒、落在对白空白段之外、文本复述对白。",
+                        "问题分为错误、警告、提示三级，一次性全部列出，不会中断检查；报告语言跟随界面语言。"
+                    ] }
+                ],
+                "en": [
+                    { "type": "p", "text": "Switch to the \"Narration Check\" tab and upload a narration script with a timeline (.ass / .srt / .xlsx); ScriptGrid checks every entry against preset rules and generates a report that can be viewed on the page or downloaded as an Excel sheet with annotation columns. The dialogue subtitle is optional; when provided, the check also covers overlap, gaps and repeated content against the dialogue." },
+                    { "type": "list", "items": [
+                        "Timeline and structure: unparsable timecodes, end time not later than start time, entries out of order, overlapping adjacent entries, abnormal entry index, inconsistent timecode precision.",
+                        "Content completeness: empty text, unreplaced placeholder, punctuation-only text, abnormal whitespace, mixed half-width and full-width punctuation, forbidden terms, non-standard term spelling.",
+                        "Duration and characters per second: entries shorter than 1 second, longer than 30 seconds, or outside the 3-5.5 range.",
+                        "Cross-check with dialogue (requires a dialogue subtitle): overlapping dialogue timing, gaps below 500 ms, entries outside any available dialogue gap, and text that repeats the dialogue.",
+                        "Issues are reported as Error, Warning or Info. All issues are listed at once and never block the check; the report language follows the interface language."
                     ] }
                 ]
             }
@@ -134,14 +169,16 @@
                     { "type": "list", "items": [
                         "时间轴校验：若输入字幕存在时间重叠或乱序，转换会被中断并提示错误，请先修正字幕后重试。",
                         "关闭或刷新页面只会断开进度连接，不会自动取消 SUP 后台任务。如需停止，请先点击「取消任务」；运行中的任务会在当前推理结束后的安全位置取消。",
-                        "界面语言：点击右上角按钮可在中文与 English 之间切换，选择会被自动记住。"
+                        "界面语言：点击右上角按钮可在中文与 English 之间切换，选择会被自动记住。",
+                        "功能切换：页面顶部提供三个功能 tab，切换 tab 会重置已选文件与结果；当前 tab 会被记住，刷新后回到同一 tab。"
                     ] }
                 ],
                 "en": [
                     { "type": "list", "items": [
                         "Timeline validation: if input subtitles overlap or are out of order, the conversion is blocked with an error. Fix the subtitles and try again.",
                         "Closing or refreshing the page disconnects progress updates but does not cancel SUP background tasks. To stop a task, click Cancel Task first; cancellation takes effect at a safe boundary after the current inference finishes.",
-                        "Interface language: use the button in the top-right corner to switch between Chinese and English; your choice is remembered."
+                        "Interface language: use the button in the top-right corner to switch between Chinese and English; your choice is remembered.",
+                        "Feature tabs: the top of the page provides three feature tabs; switching tabs resets the selected files and results, and the current tab is remembered across reloads."
                     ] }
                 ]
             }

@@ -1,6 +1,42 @@
 {
-    "current_version": "1.8.0",
+    "current_version": "1.9.0",
     "releases": [
+        {
+            "version": "1.9.0",
+            "date": "2026-12-10",
+            "changes": {
+                "zh-CN": {
+                    "new": [
+                        "新增口述稿智能检查功能，上传带时间轴的口述稿即可按预设检查点逐条检查，并可同时提供对白字幕做交叉检查",
+                        "新增检查报告页面展示与 xlsx 下载，报告保留口述稿原四列并追加检查结果、严重级别、问题说明、建议修改与规则编号",
+                        "新增对白字幕可选上传项，未提供对白时报告明确列出未执行的检查项"
+                    ],
+                    "improved": [
+                        "检查报告文案与严重级别名称跟随界面语言输出，中英文报告均可直接查看与下载",
+                        "检查覆盖时间轴结构、内容完整性、时长与字秒数、与对白交叉四类共 21 项规则，问题按错误、警告、提示分级且一次性全部列出",
+                        "前端改为口述稿格式转换、空白口述稿自动打轴、口述稿智能检查三个功能 tab，切换 tab 会重置已选文件与结果，并记住当前 tab",
+                        "新增更新日志强提醒：打开页面时若检测到未读版本会自动弹出更新日志，关闭后不再重复提醒",
+                        "更新日志弹窗改为最新版直接展示、历史版本以手风琴收起，便于快速了解本次更新"
+                    ],
+                    "fixed": []
+                },
+                "en": {
+                    "new": [
+                        "Added narration check: upload a narration script with a timeline to check every entry against preset rules, with an optional dialogue subtitle for cross-checking",
+                        "Added an on-page check report and an xlsx download that keeps the original four narration columns and appends check result, severity, message, suggestion and rule",
+                        "Added an optional dialogue subtitle upload; when it is not provided, the report lists the rules that were not run"
+                    ],
+                    "improved": [
+                        "Report text and severity names follow the interface language, so both Chinese and English reports can be viewed and downloaded directly",
+                        "The check covers 21 rules across timeline structure, content completeness, duration and characters per second, and dialogue cross-checking; issues are graded as Error, Warning or Info and listed all at once",
+                        "Reorganised the interface into three feature tabs (Narration Format Conversion, Auto Narration Timing, Narration Check); switching tabs resets selected files and results, and the current tab is remembered",
+                        "Added a changelog reminder: the changelog opens automatically when an unread version is detected and does not appear again after it is closed",
+                        "The changelog dialog now shows the latest release directly and collapses earlier releases into an accordion"
+                    ],
+                    "fixed": []
+                }
+            }
+        },
         {
             "version": "1.8.0",
             "date": "2026-12-09",

@@ -13,6 +13,8 @@ class ChangelogViewer {
         this.versionBadge = null;
         this.modalBody = null;
         this.storageKey = 'scriptgrid-changelog-viewed-version';
+        // 自动弹窗在本次会话只触发一次
+        this._autoShown = false;
     }
 
     /**
@@ -44,7 +46,11 @@ class ChangelogViewer {
 
         // 尽早获取真实版本号，避免底部显示 HTML 中硬编码的旧版本
         this.loadData().then(() => {
-            this._checkNewBadge(this.changelogData?.current_version);
+            const hasUnread = this._checkNewBadge(this.changelogData?.current_version);
+            // 有未读版本（含首次访问）时自动弹出更新日志
+            if (hasUnread) {
+                this.autoOpenModal();
+            }
         });
     }
 
@@ -52,11 +58,13 @@ class ChangelogViewer {
      * 根据版本号检查是否显示 NEW 标记
      */
     _checkNewBadge(version) {
-        if (!version) return;
+        if (!version) return false;
         const viewedVersion = this._safeGetStorage(this.storageKey);
-        if (!viewedVersion || this.compareVersions(version, viewedVersion) > 0) {
+        const hasUnread = !viewedVersion || this.compareVersions(version, viewedVersion) > 0;
+        if (hasUnread) {
             this.showNewBadge();
         }
+        return hasUnread;
     }
 
     /**
@@ -108,12 +116,25 @@ class ChangelogViewer {
     }
 
     /**
+     * 有未读版本时自动打开模态框
+     * 仅在页面加载阶段触发一次；模态框已被手动打开时不重复触发
+     */
+    autoOpenModal() {
+        if (this._autoShown || !this.modalInstance) return;
+
+        const modalEl = document.getElementById('changelogModal');
+        if (modalEl && modalEl.classList.contains('show')) return;
+
+        this._autoShown = true;
+        this.openModal();
+    }
+
+    /**
      * 渲染更新日志内容
+     * 最新版平铺展示，历史版本收进手风琴并默认收起
      */
     render() {
         if (!this.modalBody || !this.languageManager) return;
-
-        const lang = this.languageManager.currentLang;
 
         // 数据加载失败
         if (!this.changelogData) {
@@ -127,40 +148,96 @@ class ChangelogViewer {
             return;
         }
 
-        // 构建 HTML
-        let html = '';
-        releases.forEach((release, index) => {
-            const changes = release.changes[lang] || release.changes['zh-CN'] || {};
-            const isLatest = index === 0;
+        // 记录当前展开的历史版本，重渲染（语言切换）后恢复
+        const expandedVersion = this.getExpandedVersion();
 
-            html += '<div class="changelog-release">';
-            html += '   <div class="changelog-release-header">';
-            html += `       <span class="changelog-version">v${this.escapeHtml(String(release.version || ''))}</span>`;
-            html += `       <span class="changelog-date">${this.escapeHtml(String(release.date || ''))}</span>`;
-            if (isLatest) {
-                html += `       <span class="badge bg-success changelog-latest-badge">${this.escapeHtml(this.languageManager.getText('changelogLatest'))}</span>`;
-            }
-            html += '   </div>';
-            html += '   <div class="changelog-release-body">';
+        // 最新版平铺展示
+        let html = this.renderRelease(releases[0], true);
 
-            // 新增
-            if (changes.new && changes.new.length > 0) {
-                html += this.renderSection('new', changes.new);
-            }
-            // 优化
-            if (changes.improved && changes.improved.length > 0) {
-                html += this.renderSection('improved', changes.improved);
-            }
-            // 修复
-            if (changes.fixed && changes.fixed.length > 0) {
-                html += this.renderSection('fixed', changes.fixed);
-            }
+        // 历史版本收进手风琴，默认全部收起
+        const history = releases.slice(1);
+        if (history.length > 0) {
+            html += '<div class="accordion changelog-accordion" id="changelogAccordion">';
+            history.forEach((release, index) => {
+                const version = String(release.version || '');
+                const expanded = expandedVersion === version;
+                const collapseId = `changelogCollapse${index}`;
+                const headingId = `changelogHeading${index}`;
 
-            html += '   </div>';
+                html += '<div class="accordion-item">';
+                html += `   <h2 class="accordion-header" id="${headingId}">`;
+                html += `       <button class="accordion-button${expanded ? '' : ' collapsed'}" type="button" data-bs-toggle="collapse" data-bs-target="#${collapseId}" aria-expanded="${expanded}" aria-controls="${collapseId}" data-version="${this.escapeHtml(version)}">`;
+                html += `           <span class="changelog-version">v${this.escapeHtml(version)}</span>`;
+                html += `           <span class="changelog-date">${this.escapeHtml(String(release.date || ''))}</span>`;
+                html += '       </button>';
+                html += '   </h2>';
+                html += `   <div id="${collapseId}" class="accordion-collapse collapse${expanded ? ' show' : ''}" aria-labelledby="${headingId}" data-bs-parent="#changelogAccordion">`;
+                html += '       <div class="accordion-body">';
+                html += this.renderReleaseBody(release);
+                html += '       </div>';
+                html += '   </div>';
+                html += '</div>';
+            });
             html += '</div>';
-        });
+        }
 
         this.modalBody.innerHTML = html;
+    }
+
+    /**
+     * 渲染单个版本的完整区块（平铺样式）
+     * @param {Object} release 版本条目
+     * @param {boolean} isLatest 是否为最新版本
+     */
+    renderRelease(release, isLatest) {
+        let html = '<div class="changelog-release">';
+        html += '   <div class="changelog-release-header">';
+        html += `       <span class="changelog-version">v${this.escapeHtml(String(release.version || ''))}</span>`;
+        html += `       <span class="changelog-date">${this.escapeHtml(String(release.date || ''))}</span>`;
+        if (isLatest) {
+            html += `       <span class="badge bg-success changelog-latest-badge">${this.escapeHtml(this.languageManager.getText('changelogLatest'))}</span>`;
+        }
+        html += '   </div>';
+        html += '   <div class="changelog-release-body">';
+        html += this.renderReleaseBody(release);
+        html += '   </div>';
+        html += '</div>';
+        return html;
+    }
+
+    /**
+     * 渲染版本内的变更分类（新增 / 优化 / 修复）
+     * @param {Object} release 版本条目
+     */
+    renderReleaseBody(release) {
+        const lang = this.languageManager.currentLang;
+        const changes = (release.changes && (release.changes[lang] || release.changes['zh-CN'])) || {};
+
+        let html = '';
+        // 新增
+        if (changes.new && changes.new.length > 0) {
+            html += this.renderSection('new', changes.new);
+        }
+        // 优化
+        if (changes.improved && changes.improved.length > 0) {
+            html += this.renderSection('improved', changes.improved);
+        }
+        // 修复
+        if (changes.fixed && changes.fixed.length > 0) {
+            html += this.renderSection('fixed', changes.fixed);
+        }
+        return html;
+    }
+
+    /**
+     * 读取当前展开的历史版本号（用于语言切换后恢复展开状态）
+     */
+    getExpandedVersion() {
+        if (!this.modalBody) return null;
+        const expanded = this.modalBody.querySelector('#changelogAccordion .accordion-collapse.show');
+        if (!expanded) return null;
+        const button = this.modalBody.querySelector(`[aria-controls="${expanded.id}"]`);
+        return button ? button.dataset.version : null;
     }
 
     /**

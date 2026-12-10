@@ -25,6 +25,7 @@ def parse_xlsx(file_path):
     :return: 一个二维列表,每个子列表代表一行字幕:[序号, 开始时间, 结束时间, 字幕内容]。
     :raises ParseError: 当解析过程出错时(例如表头不正确)。
     """
+    wb = None
     try:
         # 加载工作簿和活动工作表
         wb = load_workbook(filename=file_path, read_only=True)
@@ -62,3 +63,7 @@ def parse_xlsx(file_path):
         raise
     except Exception as e:
         raise ParseError(f"解析 Excel 文件 '{file_path}' 时出错: {e}") from e
+    finally:
+        # read_only 模式持有文件句柄，必须显式关闭，否则源文件在垃圾回收前无法删除或移动
+        if wb is not None:
+            wb.close()

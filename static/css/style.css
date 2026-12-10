@@ -12,8 +12,9 @@ a:focus, button:focus, input:focus, select:focus {
 }
 
 /* 语言切换器样式 */
+/* 层级需高于 Bootstrap 模态框（backdrop 1040 / modal 1055），否则报告模态框打开时无法切换语言 */
 .language-switch {
-    z-index: 1050;
+    z-index: 1056;
 }
 
 .language-switch .btn {
@@ -183,6 +184,17 @@ a:focus, button:focus, input:focus, select:focus {
     font-weight: bold;
 }
 
+/* 历史版本手风琴：默认收起，标题行显示版本号与日期 */
+.changelog-accordion .accordion-button {
+    gap: 0.5rem;
+    font-weight: 600;
+    padding: 0.75rem 1rem;
+}
+
+.changelog-accordion .accordion-body {
+    padding: 0.85rem 1rem;
+}
+
 /* ==================== 转换类型动态提示 ==================== */
 
 .conversion-hint {
@@ -245,4 +257,60 @@ a:focus, button:focus, input:focus, select:focus {
     font-weight: 600;
     color: #0d6efd;
     white-space: nowrap;
+}
+
+/* ==================== 功能 tab ==================== */
+
+#featureTabs .nav-link {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #495057;
+}
+
+#featureTabs .nav-link.active {
+    color: #0d6efd;
+}
+
+/* 小屏下三个 tab 文字可能换行，保持可点击高度 */
+#featureTabs .nav-link {
+    padding: 0.5rem 0.75rem;
+}
+
+/* ==================== 口述稿检查报告 ==================== */
+
+.check-report-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+}
+
+.check-report-summary .badge {
+    font-size: 0.8rem;
+    padding: 0.35rem 0.6rem;
+}
+
+.check-report-note {
+    font-size: 0.82rem;
+    margin-bottom: 0.75rem;
+}
+
+.check-report-table {
+    font-size: 0.82rem;
+    margin-bottom: 0;
+}
+
+.check-report-table th[scope="col"] {
+    white-space: nowrap;
+    color: #495057;
+}
+
+.check-report-table th[scope="row"] {
+    font-weight: 600;
+    color: #0d6efd;
+    white-space: nowrap;
+}
+
+.check-report-table td {
+    vertical-align: top;
 }

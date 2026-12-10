@@ -11,7 +11,7 @@
 </head>
 <body>
     <!-- 顶部工具栏：使用说明 + 语言切换 -->
-    <div class="language-switch position-fixed top-0 end-0 m-3 d-flex gap-2" style="z-index: 1050;">
+    <div class="language-switch position-fixed top-0 end-0 m-3 d-flex gap-2" style="z-index: 1056;">
         <button id="usageGuideBtn" type="button" class="btn btn-outline-primary btn-sm"
             data-i18n="usageViewBtn" data-i18n-aria="usageViewBtn" data-i18n-title="usageViewBtn"
             aria-label="使用说明" title="使用说明">使用说明</button>
@@ -25,25 +25,53 @@
             <div class="col-md-8 col-lg-6">
                 <h1 class="text-center mb-4" data-i18n="mainHeading">述格 (ScriptGrid)</h1>
                 
+                <!-- 功能切换导航 -->
+                <ul class="nav nav-tabs mb-3" id="featureTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="tabConvert" type="button" role="tab"
+                            data-tab="convert" aria-controls="converterForm" aria-selected="true"
+                            data-i18n="tabConvert">口述稿格式转换</button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="tabTiming" type="button" role="tab"
+                            data-tab="timing" aria-controls="converterForm" aria-selected="false" tabindex="-1"
+                            data-i18n="tabTiming">空白口述稿自动打轴</button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="tabCheck" type="button" role="tab"
+                            data-tab="check" aria-controls="converterForm" aria-selected="false" tabindex="-1"
+                            data-i18n="tabCheck">口述稿智能检查</button>
+                    </li>
+                </ul>
+
                 <!-- 信息提示区域 -->
                 <div id="messageArea" class="alert" role="alert" style="display: none;"></div>
 
-                <!-- 主表单 -->
-                <form id="converterForm">
+                <!-- 主表单（三个功能共用，切换 tab 时重置） -->
+                <form id="converterForm" role="tabpanel" aria-labelledby="tabConvert">
                     <div class="mb-3">
-                        <label for="subtitleFile" class="form-label" data-i18n="fileLabel">选择字幕文件</label>
+                        <label for="subtitleFile" class="form-label" id="fileLabel" data-i18n="fileLabel">选择字幕文件</label>
                         <input class="form-control" type="file" id="subtitleFile" accept=".ass,.srt,.xlsx,.sup"
                             aria-describedby="fileHelp">
                         <div id="fileHelp" class="form-text" data-i18n="fileHelp">支持 .ass, .srt, .xlsx 格式。</div>
                     </div>
 
-                    <div class="mb-3">
+                    <div class="mb-3" id="dialogueFileContainer" style="display: none;">
+                        <label for="dialogueFile" class="form-label" data-i18n="dialogueFileLabel">对白字幕（可选）</label>
+                        <input class="form-control" type="file" id="dialogueFile" accept=".ass,.srt,.xlsx"
+                            aria-describedby="dialogueFileHelp" data-i18n-aria="dialogueFileLabel">
+                        <div id="dialogueFileHelp" class="form-text" data-i18n="dialogueFileHelp">可选。提供后会额外检查口述稿与对白的重叠、间隔与内容重复。</div>
+                    </div>
+
+                    <div class="mb-3" id="conversionTypeContainer">
                         <label for="conversionType" class="form-label" data-i18n="conversionLabel">转换类型</label>
                         <select class="form-select" id="conversionType" aria-label="选择转换类型" disabled data-i18n-aria="conversionAriaLabel">
                             <option value="" selected data-i18n="selectFile">请先选择文件</option>
                         </select>
-                        <div id="conversionHint" class="form-text conversion-hint" style="display: none;" aria-live="polite"></div>
                     </div>
+
+                    <!-- 动态提示独立于转换类型容器，打轴与检查 tab 隐藏下拉框时仍可显示 -->
+                    <div id="conversionHint" class="form-text conversion-hint mb-3" style="display: none;" aria-live="polite"></div>
 
                     <!-- 语言选择框（仅对SUP文件显示） -->
                     <div class="mb-3" id="languageSelectionContainer" style="display: none;">
@@ -146,7 +174,7 @@
                 <div class="modal-body" id="changelogModalBody">
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-i18n="changelogClose">关闭</button>
+                    <button type="button" class="btn btn-primary" data-bs-dismiss="modal" data-i18n="changelogGotIt">我知道了</button>
                 </div>
             </div>
         </div>
@@ -169,6 +197,24 @@
         </div>
     </div>
 
+    <!-- 口述稿检查报告模态框 -->
+    <div class="modal fade" id="checkReportModal" tabindex="-1" aria-labelledby="checkReportModalTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-scrollable modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="checkReportModalTitle" data-i18n="checkReportTitle">口述稿检查报告</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" data-i18n-aria="changelogClose"></button>
+                </div>
+                <div class="modal-body" id="checkReportModalBody">
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-primary" id="downloadReportBtn" data-i18n="checkReportDownload">下载报告 (.xlsx)</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-i18n="changelogClose">关闭</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Bootstrap 5 JS Bundle with Popper -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js"
         integrity="sha384-w76AqPfDkMBDXo30jS1Sgez6pr3x5MlQ1ZAGC+nuZB+EYdgRZgiwxhTBTkF7CXvN"
@@ -180,6 +226,7 @@
     <script src="/static/js/progress.js"></script>
     <script src="/static/js/changelog.js"></script>
     <script src="/static/js/usage.js"></script>
+    <script src="/static/js/report.js"></script>
     <script src="/static/js/app.js"></script>
 </body>
 </html>

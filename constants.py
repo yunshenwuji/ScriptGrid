@@ -32,6 +32,15 @@ NARRATION_MIN_DURATION_MS = 1000  # 单条口述稿的最短持续时间（毫�
 NARRATION_MAX_DURATION_MS = 30000 # 单条口述稿的最长持续时间（毫秒），超过则等分拆分
 MSG_ERROR_NARRATION_OVERLAP = "字幕时间轴存在重叠或乱序，无法生成口述稿。请检查输入的字幕文件。"
 
+# --- 口述稿智能检查相关 ---
+CHECK_CPS_MIN = 3.0              # 字秒数下限（音节/秒），低于该值给出提示
+CHECK_CPS_MAX = 5.5              # 字秒数上限（音节/秒），高于该值给出警告
+CHECK_DIALOGUE_SIMILARITY = 0.6  # 口述稿与对白文本的相似度阈值，达到即视为复述对白
+# 打轴功能输出的占位文案，检查时视为未填写；集合固定，不支持自定义。
+CHECK_PLACEHOLDER_TEXTS = ("请填写口述文本", "Please enter narration text")
+# 口述稿与对白字幕均支持的三种输入格式。
+CHECK_ALLOWED_EXTENSIONS = ('.srt', '.ass', '.xlsx')
+
 # --- SUP PGS 转换相关 ---
 MSG_WARNING_NO_DATA_PARSED_DETAIL_SUP = "未能从 SUP 文件中提取任何有效的字幕数据。"
 MSG_ERROR_PROCESSING_DETAIL_SUP = "处理 SUP 文件时发生错误: \n{error}"
