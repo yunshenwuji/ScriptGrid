@@ -13,7 +13,7 @@ paddlex==3.8.0
 onnxruntime-directml==1.24.4; sys_platform == 'win32'
 onnxruntime==1.32.0; sys_platform != 'win32'
 # PaddleX 3.8 限制 numpy<2.4，不能直接升级到最新2.5系列。
-numpy==2.3.5
+numpy==2.5.5
 Pillow==13.0.0
 # DirectML 的依赖随 Windows 平台锁一并管理。
 sympy==1.14.0; sys_platform == 'win32'
