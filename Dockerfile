@@ -14,7 +14,9 @@ ENV PYTHONUNBUFFERED=1 \
     SCRIPTGRID_OCR_PROFILE=low_memory \
     SCRIPTGRID_OCR_BACKEND=cpu \
     SCRIPTGRID_OCR_MODEL_TIER=${OCR_MODEL_TIER} \
-    PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK=True
+    PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK=True \
+    UV_PYTHON_DOWNLOADS=0 \
+    UV_PROJECT_ENVIRONMENT=/usr/local
 
 # 安装系统依赖和清理缓存
 RUN apt-get update && apt-get install -y \
@@ -36,10 +38,10 @@ RUN apt-get update && apt-get install -y \
 # 设置工作目录
 WORKDIR /app
 
-# 使用 uv 按 Linux 平台锁安装，安装后核对跨平台声明与运行时互斥关系。
-COPY .python-version requirements.txt requirements-linux-py313.lock requirements-windows-py313.lock ./
+# 使用 uv 按跨平台锁同步到系统环境，安装后核对声明与运行时互斥关系。
+COPY .python-version pyproject.toml uv.lock ./
 COPY tools/lock_dependencies.py tools/lock_dependencies.py
-RUN uv pip install --system --no-cache --require-hashes -r requirements-linux-py313.lock && \
+RUN uv sync --frozen --no-install-project --no-cache && \
     python tools/lock_dependencies.py --check
 
 # 构建时下载固定 revision 并校验 SHA-256；运行时离线加载，两平台默认打包 medium。

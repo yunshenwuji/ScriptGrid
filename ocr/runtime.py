@@ -10,10 +10,13 @@ import logging
 import math
 import os
 from pathlib import Path
-import re
 import threading
 import time
+import tomllib
 import weakref
+
+from packaging.requirements import Requirement
+from packaging.utils import canonicalize_name
 
 import constants
 from exceptions import OcrRecognitionError
@@ -108,12 +111,12 @@ def _load_ort():
         if len(installed) > 1:
             raise OcrRecognitionError(
                 f'当前环境混装了互斥的 ONNX Runtime 发行包：{", ".join(installed)}。'
-                '请使用 uv 按对应平台锁文件重建虚拟环境后重启服务。'
+                '请执行 uv sync 按 uv.lock 重建虚拟环境后重启服务。'
             )
         try:
             _ort = importlib.import_module('onnxruntime')
         except Exception as exc:
-            raise OcrRecognitionError('ONNX Runtime 导入失败，请用 uv 按平台锁文件安装依赖并重启服务') from exc
+            raise OcrRecognitionError('ONNX Runtime 导入失败，请执行 uv sync 按 uv.lock 安装依赖并重启服务') from exc
         return _ort
 
 
@@ -122,12 +125,18 @@ def _prepare_adapter():
     with _adapter_lock:
         if _reader_class is not None:
             return _reader_class
-        declarations = (PROJECT_ROOT / 'requirements.txt').read_text(encoding='utf-8')
+        with (PROJECT_ROOT / 'pyproject.toml').open('rb') as file:
+            dependencies = tomllib.load(file)['project']['dependencies']
+        declared = {}
+        for item in dependencies:
+            requirement = Requirement(item)
+            specifiers = list(requirement.specifier)
+            if len(specifiers) == 1 and specifiers[0].operator == '==':
+                declared[canonicalize_name(requirement.name)] = specifiers[0].version
         for package in ('paddleocr', 'paddlex'):
-            match = re.search(rf'^{package}==([^\s]+)$', declarations, re.MULTILINE)
             version = importlib.metadata.version(package)
-            if match is None or version != match[1]:
-                raise OcrRecognitionError(f'{package} {version} 与已验证的依赖声明不一致，请按锁文件安装')
+            if declared.get(package) != version:
+                raise OcrRecognitionError(f'{package} {version} 与 pyproject.toml 声明不一致，请执行 uv sync 按 uv.lock 安装')
         _load_ort()
         # 使用显式本地模型，不在初始化时检查远程模型源或下载模型。
         os.environ.setdefault('PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK', 'True')

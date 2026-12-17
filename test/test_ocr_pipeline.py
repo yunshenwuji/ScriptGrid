@@ -284,16 +284,16 @@ class RuntimeImportTests(unittest.TestCase):
         with patch.object(runtime, '_ort', None):
             with patch.object(runtime.importlib.metadata, 'version', side_effect=runtime.importlib.metadata.PackageNotFoundError):
                 with patch.object(runtime.importlib, 'import_module', side_effect=ImportError('模拟 DLL 故障')):
-                    with self.assertRaisesRegex(OcrRecognitionError, '平台锁'):
+                    with self.assertRaisesRegex(OcrRecognitionError, 'uv.lock'):
                         runtime._load_ort()
 
 
 class DependencyLockTests(unittest.TestCase):
     def test_platform_markers_select_only_one_runtime(self):
-        from tools.lock_dependencies import ROOT, pins, RUNTIMES
-        declarations = (ROOT / 'requirements.txt').read_text(encoding='utf-8')
-        self.assertEqual(RUNTIMES.intersection(pins(declarations, 'windows')), {'onnxruntime-directml'})
-        self.assertEqual(RUNTIMES.intersection(pins(declarations, 'linux')), {'onnxruntime'})
+        from tools.lock_dependencies import declarations, pins, RUNTIMES
+        text = declarations()
+        self.assertEqual(RUNTIMES.intersection(pins(text, 'windows')), {'onnxruntime-directml'})
+        self.assertEqual(RUNTIMES.intersection(pins(text, 'linux')), {'onnxruntime'})
 
     def test_hashes_and_markers_are_parsed_without_host_platform_leakage(self):
         from tools.lock_dependencies import pins
@@ -306,14 +306,18 @@ class DependencyLockTests(unittest.TestCase):
         check()
 
     def test_conflicting_lock_runtime_is_rejected(self):
-        from tools import lock_dependencies as locks
+        from tools.lock_dependencies import verify
         declarations = 'onnxruntime-directml==1.0; sys_platform == "win32"\nonnxruntime==1.0; sys_platform != "win32"\n'
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            (root / 'requirements.txt').write_text(declarations, encoding='utf-8')
-            (root / 'requirements-windows-py313.lock').write_text('onnxruntime-directml==1.0\nonnxruntime==1.0\n', encoding='utf-8')
-            with patch.object(locks, 'ROOT', root), self.assertRaisesRegex(RuntimeError, '必须且只能'):
-                locks.check()
+        locked = 'onnxruntime-directml==1.0\nonnxruntime==1.0\n'
+        with self.assertRaisesRegex(RuntimeError, '必须且只能'):
+            verify(declarations, locked)
+
+    def test_duplicate_versions_in_one_platform_are_rejected(self):
+        from tools.lock_dependencies import verify
+        declarations = 'example==2.0\n'
+        locked = 'example==1.0 ; sys_platform == "win32"\nexample==2.0 ; sys_platform == "win32"\n'
+        with self.assertRaisesRegex(RuntimeError, '同名多版本冲突'):
+            verify(declarations, locked)
 
 
 class ConfigurationTests(unittest.TestCase):

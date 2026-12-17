@@ -68,7 +68,7 @@
 - 语言: Python 3.13+
 - 框架: FastAPI
 - ASGI 服务器: Uvicorn (用于运行 FastAPI)
-- 依赖管理: pip, requirements.txt
+- 依赖管理: uv, pyproject.toml + uv.lock
 - 核心库: openpyxl (已存在于项目中)
 - 容器化: Docker
 

@@ -151,8 +151,8 @@ ScriptGrid/
 ├── test/                      # 自动化测试与格式黄金样本
 ├── docs/                      # 英文文档与 PRD
 ├── Dockerfile                 # Docker 构建文件
-├── requirements.txt           # Python 依赖声明
-├── requirements-*-py313.lock  # Windows / Linux 平台哈希锁
+├── pyproject.toml             # Python 依赖声明（唯一手工维护源）
+├── uv.lock                    # 跨平台依赖锁（含哈希）
 └── README.md                  # 项目文档
 ```
 
@@ -161,7 +161,7 @@ ScriptGrid/
 ### 环境要求
 
 - Python 3.13.18
-- uv（用于管理 Python、正式虚拟环境和平台依赖锁）
+- uv（用于管理 Python、正式虚拟环境和依赖锁）
 - Docker（可选，用于容器化部署）
 
 ### 方法一：Python 直接运行（开发环境）
@@ -172,22 +172,20 @@ ScriptGrid/
    cd ScriptGrid
    ```
 
-2. **创建正式虚拟环境**
+2. **同步锁定依赖（自动创建正式虚拟环境）**
    ```powershell
-   uv venv --python 3.13.18 --managed-python .venv
+   uv sync --frozen
    .\.venv\Scripts\Activate.ps1
    ```
-   Linux 激活命令为 `source .venv/bin/activate`。
+   `uv sync` 按 `.python-version`（3.13.18）创建或复用 `.venv`，并安装 `uv.lock` 中锁定的依赖；Linux 激活命令为 `source .venv/bin/activate`。
 
-3. **安装锁定依赖并准备离线模型**
+3. **准备离线模型**
    ```bash
-   uv pip install --python .venv --require-hashes -r requirements-windows-py313.lock
-   uv pip check --python .venv
    python tools/prepare_ocr_models.py --tier medium
    ```
-   Linux 使用 `requirements-linux-py313.lock`；两个平台及低内存配置统一默认准备、加载 `medium`。Windows 锁仅安装 `onnxruntime-directml`，同时提供 CPU 与 DirectML；Linux 锁仅安装标准 `onnxruntime`。不要混装这些同名模块发行包，切换发行包时应重建环境。已有模型无需重新下载，可用 `--verify-only` 校验；导入同版本模型可传 `--source-dir <模型目录>`。
+   两个平台及低内存配置统一默认准备、加载 `medium`。Windows 仅安装 `onnxruntime-directml`，同时提供 CPU 与 DirectML；Linux 仅安装标准 `onnxruntime`。不要混装这些同名模块发行包，切换发行包时应重建环境。已有模型无需重新下载，可用 `--verify-only` 校验；导入同版本模型可传 `--source-dir <模型目录>`。
 
-   `requirements.txt` 是唯一手工依赖声明源；两份 `.lock` 由 `python tools/lock_dependencies.py` 生成，不手工维护。Dependabot 更新后也须重新生成，执行 `python tools/lock_dependencies.py --check` 并回归验证。模型来源、revision、哈希见 `ocr/model_manifest.json`；模型包附带 Apache-2.0 许可证及归属说明。
+   `pyproject.toml` 是唯一手工依赖声明源；`uv.lock` 由 `uv lock` 生成，不手工维护。Dependabot 更新后也须重新生成锁，执行 `python tools/lock_dependencies.py --check` 并回归验证。模型来源、revision、哈希见 `ocr/model_manifest.json`；模型包附带 Apache-2.0 许可证及归属说明。
 
 4. **启动服务**
    ```bash
@@ -235,7 +233,7 @@ ScriptGrid/
 
 ### OCR 资源配置与可选集显加速
 
-本机与 Docker 默认均使用 CPU；模型为 PP-OCRv6 官方 ONNX 模型，图像缩放交给官方产线，保留置信度阈值和时间轴规则。Windows 基础依赖已包含 DirectML，但需显式启用；Linux 仅使用标准 `onnxruntime` 的 CPU 推理。GPU 不可用时自动回退 CPU 且不切换模型档位。应用启动时不会安装运行时或下载模型，修改环境变量后需要重启服务。Docker 通过 uv 安装 Linux 平台锁，在构建阶段下载并校验指定模型档位，运行阶段离线加载；构建需要访问 Hugging Face。
+本机与 Docker 默认均使用 CPU；模型为 PP-OCRv6 官方 ONNX 模型，图像缩放交给官方产线，保留置信度阈值和时间轴规则。Windows 基础依赖已包含 DirectML，但需显式启用；Linux 仅使用标准 `onnxruntime` 的 CPU 推理。GPU 不可用时自动回退 CPU 且不切换模型档位。应用启动时不会安装运行时或下载模型，修改环境变量后需要重启服务。Docker 通过 uv 按 `uv.lock` 同步 Linux 依赖，在构建阶段下载并校验指定模型档位，运行阶段离线加载；构建需要访问 Hugging Face。
 
 | 环境变量 | 本机默认值 | Docker 默认值 | 含义 |
 |---|---|---|---|
