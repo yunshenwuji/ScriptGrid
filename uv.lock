@@ -126,7 +126,7 @@ wheels = [
 
 [[package]]
 name = "bce-python-sdk"
-version = "0.9.84"
+version = "0.9.87"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "crc32c" },
@@ -134,9 +134,9 @@ dependencies = [
     { name = "pycryptodome" },
     { name = "six" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/68/3f/c10c17f05ef61c6b0bb7cdb01d11399cb5d2143bc4eb023b50485a30c57e/bce_python_sdk-0.9.84.tar.gz", hash = "sha256:891d8ba9306aeb6be984bca8e81a59dfc794d8584a0b954f6baf067c9c70e226", size = 333682, upload-time = "2026-12-03T08:03:49.003Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/2e/fc/8da0178751eda87e1853025fd9496c454cbf895c4238f169fd9f034ee151/bce_python_sdk-0.9.87.tar.gz", hash = "sha256:ce48612443b8ac83b741e4c8147c7ae1c91daa159e53c4476798bebf267f6adb", size = 355033, upload-time = "2026-12-18T11:39:42.047Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/9e/fd/7ea9bf20b6fc76b9716d19cdc02ca6463497b995a0fb895a617548d1ddeb/bce_python_sdk-0.9.84-py3-none-any.whl", hash = "sha256:035f4def67ee4a4bd530c1a6737bdd5dc1d417281e23ce43e63036ca93b691f8", size = 453051, upload-time = "2026-12-03T08:03:46.824Z" },
+    { url = "https://files.pythonhosted.org/packages/c3/ef/515b85518a21c6d4b1c917320170654b46a8b6c1474546d565233a40c6ee/bce_python_sdk-0.9.87-py3-none-any.whl", hash = "sha256:fa9103e49b6fe9e870b00fdfa8496c761acfd2552fb1dc8cc8def781abab01f9", size = 474972, upload-time = "2026-12-18T11:39:40.607Z" },
 ]
 
 [[package]]
